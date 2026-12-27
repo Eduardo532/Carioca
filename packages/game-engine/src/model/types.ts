@@ -127,6 +127,7 @@ export interface GameState {
   readonly discardPile: readonly Card[];
   readonly tableMelds: readonly TableMeld[];
   readonly lastDrawnCardId: string | null;
+  readonly lastDrawSource: 'DECK' | 'DISCARD' | null;
   readonly nextMeldSeq: number;
   readonly roundHistory: readonly RoundSummary[];
   readonly winnerIds: readonly string[];
@@ -243,6 +244,7 @@ export interface PlayerGameView {
   readonly canMeldNow: boolean;
   readonly canLayOffNow: boolean;
   readonly isFirstLap: boolean;
+  readonly roundTurnsCompleted: number;
   readonly isMyTurn: boolean;
   readonly activePlayerId: string;
   readonly dealerPlayerId: string;
@@ -252,6 +254,7 @@ export interface PlayerGameView {
   readonly discardPrevious: Card | null;
   readonly tableMelds: readonly TableMeld[];
   readonly lastDrawnCardId: string | null;
+  readonly lastDrawSource: 'DECK' | 'DISCARD' | null;
   readonly players: readonly OpponentPublicView[];
   readonly roundHistory: readonly RoundSummary[];
   readonly winnerIds: readonly string[];

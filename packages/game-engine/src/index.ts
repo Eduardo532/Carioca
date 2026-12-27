@@ -7,3 +7,5 @@ export * from './rules/validators.js';
 export * from './solver/autoMeldSolver.js';
 export * from './reducer/classicReducer.js';
 export * from './view/projectPlayerView.js';
+export * from './bots/classicBot.js';
+export * from './bots/simulator.js';

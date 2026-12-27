@@ -92,6 +92,7 @@ function dealRoundState(
     discardPile: [firstDiscard],
     tableMelds: [],
     lastDrawnCardId: null,
+    lastDrawSource: null,
     nextMeldSeq: 1,
     roundHistory,
     winnerIds: [],
@@ -183,6 +184,7 @@ function finishRound(
     phase: 'ROUND_SCORING',
     players: updatedPlayers,
     lastDrawnCardId: null,
+    lastDrawSource: null,
     roundHistory: [...state.roundHistory, summary],
   };
 
@@ -331,6 +333,7 @@ export function reduceGameState(
           discardPile,
           players: nextPlayers,
           lastDrawnCardId: drawnCard.id,
+          lastDrawSource: 'DECK',
         },
         events,
       };
@@ -361,6 +364,7 @@ export function reduceGameState(
           discardPile: nextDiscardPile,
           players: nextPlayers,
           lastDrawnCardId: drawnCard.id,
+          lastDrawSource: 'DISCARD',
         },
         events: [
           {
@@ -583,6 +587,7 @@ export function reduceGameState(
         players: nextPlayers,
         discardPile: nextDiscardPile,
         lastDrawnCardId: null,
+        lastDrawSource: null,
       };
 
       if (nextHand.length === 0) {
