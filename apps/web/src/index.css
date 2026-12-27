@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+:root {
+  --felt-primary: #123C34;
+  --felt-dark: #0A2420;
+  --felt-accent: #1B564A;
+  --card-face: #FFFDF8;
+  --card-border: #D8D2C5;
+  --suit-red: #D92B4B;
+  --suit-black: #1B232E;
+  --suit-joker: #8B3DFF;
+  --accent-gold: #F5B82E;
+  --accent-cyan: #2DD4BF;
+  --accent-danger: #EF4444;
+  --accent-turbo: #F97316;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background: radial-gradient(circle at top, var(--felt-accent), var(--felt-primary) 45%, var(--felt-dark));
+  min-height: 100dvh;
+}

@@ -1,0 +1,30 @@
+# Dependencias y builds JS/TS
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Variables de entorno y secretos (NUNCA subir keystores)
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+local.properties
+
+# Android / Gradle (Etapa 2)
+android/.gradle/
+android/.idea/
+android/**/build/
+android/captures/
+android/.cxx/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*

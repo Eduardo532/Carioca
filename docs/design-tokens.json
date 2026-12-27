@@ -1,0 +1,76 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Carioca Design Tokens",
+    "version": "1.0.0",
+    "targets": ["figma-variables", "web-tailwind", "android-compose"]
+  },
+  "color": {
+    "table": {
+      "feltPrimary": { "$value": "#123C34", "$type": "color", "$description": "Paño clásico esmeralda profundo" },
+      "feltDark": { "$value": "#0A2420", "$type": "color", "$description": "Borde y sombreado de la mesa" },
+      "feltAccent": { "$value": "#1B564A", "$type": "color", "$description": "Superficie elevada sobre el paño" },
+      "nightPrimary": { "$value": "#241442", "$type": "color", "$description": "Paño alternativo nocturno" },
+      "nightDark": { "$value": "#140A26", "$type": "color", "$description": "Borde paño nocturno" }
+    },
+    "surface": {
+      "panel": { "$value": "#0E2D28", "$type": "color" },
+      "panelTranslucent": { "$value": "#081C18CC", "$type": "color" },
+      "cardFace": { "$value": "#FFFDF8", "$type": "color", "$description": "Blanco marfil cálido de alta legibilidad" },
+      "cardBorder": { "$value": "#D8D2C5", "$type": "color" },
+      "cardBackPrimary": { "$value": "#1F4E78", "$type": "color" },
+      "cardBackAccent": { "$value": "#F2B84B", "$type": "color" }
+    },
+    "text": {
+      "primary": { "$value": "#F7F4EC", "$type": "color" },
+      "secondary": { "$value": "#B8CDC7", "$type": "color" },
+      "onLight": { "$value": "#182026", "$type": "color" },
+      "onAccent": { "$value": "#1A1204", "$type": "color" }
+    },
+    "suit": {
+      "red": { "$value": "#D92B4B", "$type": "color", "$description": "Corazones y Diamantes de alto contraste" },
+      "black": { "$value": "#1B232E", "$type": "color", "$description": "Picas y Tréboles" },
+      "joker": { "$value": "#8B3DFF", "$type": "color", "$description": "Acento principal del Comodín" }
+    },
+    "semantic": {
+      "gold": { "$value": "#F5B82E", "$type": "color", "$description": "CTA principal, turno activo, resaltado agregar" },
+      "goldHover": { "$value": "#FFCA4B", "$type": "color" },
+      "cyan": { "$value": "#2DD4BF", "$type": "color", "$description": "Carta seleccionada y slot válido" },
+      "success": { "$value": "#22C55E", "$type": "color", "$description": "Sub-mano completa / jugador bajado" },
+      "danger": { "$value": "#EF4444", "$type": "color", "$description": "Botar carta / salir / alerta" },
+      "turbo": { "$value": "#F97316", "$type": "color", "$description": "Insignias y cartas de acción Turbo" }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "display": { "$value": "'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif", "$type": "fontFamily" },
+      "body": { "$value": "'Plus Jakarta Sans', system-ui, sans-serif", "$type": "fontFamily" },
+      "cardRank": { "$value": "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif", "$type": "fontFamily" }
+    },
+    "scale": {
+      "callout": { "$value": "32px", "$type": "dimension" },
+      "title": { "$value": "22px", "$type": "dimension" },
+      "subtitle": { "$value": "16px", "$type": "dimension" },
+      "body": { "$value": "14px", "$type": "dimension" },
+      "caption": { "$value": "12px", "$type": "dimension" },
+      "micro": { "$value": "10px", "$type": "dimension" }
+    }
+  },
+  "radius": {
+    "card": { "$value": "10px", "$type": "dimension" },
+    "panel": { "$value": "16px", "$type": "dimension" },
+    "pill": { "$value": "999px", "$type": "dimension" },
+    "slot": { "$value": "12px", "$type": "dimension" }
+  },
+  "card": {
+    "aspectRatio": { "$value": "0.714", "$type": "number", "$description": "Proporción 5:7 (140x196 en Figma)" },
+    "figmaWidth": { "$value": "140px", "$type": "dimension" },
+    "figmaHeight": { "$value": "196px", "$type": "dimension" }
+  },
+  "motion": {
+    "tapMs": { "$value": 120, "$type": "number" },
+    "cardMoveMs": { "$value": 240, "$type": "number" },
+    "dealStaggerMs": { "$value": 45, "$type": "number" },
+    "calloutMs": { "$value": 1300, "$type": "number" }
+  }
+}
