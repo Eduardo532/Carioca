@@ -1,4 +1,5 @@
 export type Suit = 'HEARTS' | 'DIAMONDS' | 'CLUBS' | 'SPADES' | 'JOKER';
+export type RegularSuit = 'HEARTS' | 'DIAMONDS' | 'CLUBS' | 'SPADES';
 
 /** 0 = Comodín, 1 = As, 2..10 = número, 11 = J, 12 = Q, 13 = K */
 export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
@@ -14,6 +15,7 @@ export type GameMode = 'CLASSIC' | 'TURBO';
 export type ScoringMode = 'CLASSIC' | 'TURBO';
 
 export type MeldKind = 'TRIO' | 'RUN' | 'DIRTY_RUN' | 'ROYAL_RUN';
+export type LayOffSide = 'START' | 'END' | 'AUTO';
 
 export interface ContractRequirement {
   readonly kind: MeldKind;
@@ -53,4 +55,205 @@ export interface SeededRng {
   nextUint32(): number;
   /** Devuelve un entero determinista en [0, maxExclusive - 1] */
   nextInt(maxExclusive: number): number;
+}
+
+export interface TableMeld {
+  readonly id: string;
+  readonly ownerId: string;
+  readonly kind: MeldKind;
+  readonly suit: RegularSuit | null;
+  readonly trioRank: Rank | null;
+  readonly cards: readonly Card[];
+  /** Rangos resueltos en orden visual (los comodines toman el rango que cubren) */
+  readonly resolvedRanks: readonly number[];
+}
+
+export interface PlayerStagingProgress {
+  readonly filled: number;
+  readonly total: number;
+}
+
+export interface PlayerState {
+  readonly id: string;
+  readonly name: string;
+  readonly isBot: boolean;
+  readonly hand: readonly Card[];
+  readonly hasMelded: boolean;
+  /** Número de turnos completados en la ronda cuando el jugador se bajó */
+  readonly meldedOnTurnNumber: number | null;
+  readonly isReadyForRound: boolean;
+  readonly totalScore: number;
+  readonly roundScores: readonly number[];
+  readonly stagingProgress: PlayerStagingProgress;
+}
+
+export interface RoundScoreEntry {
+  readonly playerId: string;
+  readonly roundPoints: number;
+  readonly totalPoints: number;
+  readonly remainingCards: number;
+}
+
+export interface RoundSummary {
+  readonly roundIndex: number;
+  readonly contractId: string;
+  readonly contractLabel: string;
+  readonly winnerId: string;
+  readonly entries: readonly RoundScoreEntry[];
+}
+
+export interface MatchConfig {
+  readonly mode: GameMode;
+  readonly scoringMode: ScoringMode;
+  /** Lista ordenada de números de ronda a jugar (ej. [1, 2, 9] para Rápida) */
+  readonly roundNumbers: readonly number[];
+  readonly turnTimeSeconds: number | null;
+  readonly jokersPerDeckPair: number;
+}
+
+export interface GameState {
+  readonly config: MatchConfig;
+  readonly phase: GamePhase;
+  /** Índice actual dentro de config.roundNumbers (0-based) */
+  readonly currentRoundIndex: number;
+  readonly contract: ContractDefinition;
+  readonly players: readonly PlayerState[];
+  readonly dealerIndex: number;
+  readonly activePlayerIndex: number;
+  readonly turnDirection: 1 | -1;
+  /** Turnos completados en la ronda actual; primera vuelta termina al llegar a players.length */
+  readonly roundTurnsCompleted: number;
+  readonly drawPile: readonly Card[];
+  readonly discardPile: readonly Card[];
+  readonly tableMelds: readonly TableMeld[];
+  readonly lastDrawnCardId: string | null;
+  readonly nextMeldSeq: number;
+  readonly roundHistory: readonly RoundSummary[];
+  readonly winnerIds: readonly string[];
+}
+
+export type GameCommand =
+  | { readonly type: 'MARK_READY'; readonly playerId: string }
+  | { readonly type: 'END_REVIEW_PHASE' }
+  | { readonly type: 'DRAW_FROM_DECK'; readonly playerId: string }
+  | { readonly type: 'DRAW_FROM_DISCARD'; readonly playerId: string }
+  | {
+      readonly type: 'MELD_CONTRACT';
+      readonly playerId: string;
+      readonly groups: readonly (readonly string[])[];
+    }
+  | {
+      readonly type: 'LAY_OFF';
+      readonly playerId: string;
+      readonly cardId: string;
+      readonly meldId: string;
+      readonly preferredSide?: LayOffSide;
+    }
+  | { readonly type: 'DISCARD'; readonly playerId: string; readonly cardId: string }
+  | {
+      readonly type: 'UPDATE_STAGING_PROGRESS';
+      readonly playerId: string;
+      readonly filled: number;
+      readonly total: number;
+    }
+  | { readonly type: 'NEXT_ROUND' };
+
+export type DomainEvent =
+  | { readonly type: 'ROUND_DEALT'; readonly roundIndex: number; readonly contractId: string }
+  | { readonly type: 'REVIEW_PHASE_ENDED'; readonly activePlayerId: string }
+  | { readonly type: 'DECK_RESHUFFLED'; readonly newDrawPileCount: number }
+  | {
+      readonly type: 'CARD_DRAWN';
+      readonly playerId: string;
+      readonly source: 'DECK' | 'DISCARD';
+      readonly cardId: string;
+    }
+  | { readonly type: 'PLAYER_MELDED'; readonly playerId: string; readonly meldIds: readonly string[] }
+  | {
+      readonly type: 'CARD_LAID_OFF';
+      readonly playerId: string;
+      readonly cardId: string;
+      readonly meldId: string;
+    }
+  | { readonly type: 'CARD_DISCARDED'; readonly playerId: string; readonly cardId: string }
+  | { readonly type: 'ONE_CARD_LEFT'; readonly playerId: string }
+  | { readonly type: 'TURN_CHANGED'; readonly nextPlayerId: string }
+  | { readonly type: 'CHAN_DECLARED'; readonly winnerId: string; readonly roundIndex: number }
+  | { readonly type: 'ROUND_FINISHED'; readonly summary: RoundSummary }
+  | { readonly type: 'MATCH_FINISHED'; readonly winnerIds: readonly string[] };
+
+export type EngineErrorCode =
+  | 'INVALID_PHASE'
+  | 'NOT_YOUR_TURN'
+  | 'PLAYER_NOT_FOUND'
+  | 'FIRST_LAP_MELD_FORBIDDEN'
+  | 'ALREADY_MELDED'
+  | 'MUST_MELD_FIRST'
+  | 'LAY_OFF_SAME_TURN_FORBIDDEN'
+  | 'INVALID_MELD'
+  | 'CARD_NOT_IN_HAND'
+  | 'MELD_NOT_FOUND'
+  | 'INVALID_LAY_OFF'
+  | 'DECK_EMPTY'
+  | 'DISCARD_EMPTY'
+  | 'INVALID_CONFIG';
+
+export interface EngineError {
+  readonly code: EngineErrorCode;
+  readonly message: string;
+}
+
+export type ReduceResult =
+  | {
+      readonly ok: true;
+      readonly state: GameState;
+      readonly events: readonly DomainEvent[];
+    }
+  | {
+      readonly ok: false;
+      readonly state: GameState;
+      readonly events: readonly [];
+      readonly error: EngineError;
+    };
+
+export interface OpponentPublicView {
+  readonly id: string;
+  readonly name: string;
+  readonly isBot: boolean;
+  readonly cardCount: number;
+  readonly hasMelded: boolean;
+  readonly isReadyForRound: boolean;
+  readonly totalScore: number;
+  readonly roundScores: readonly number[];
+  readonly stagingProgress: PlayerStagingProgress;
+  readonly isDealer: boolean;
+  readonly isActive: boolean;
+}
+
+export interface PlayerGameView {
+  readonly viewerId: string;
+  readonly config: MatchConfig;
+  readonly phase: GamePhase;
+  readonly currentRoundIndex: number;
+  readonly totalRounds: number;
+  readonly contract: ContractDefinition;
+  readonly myHand: readonly Card[];
+  readonly myHandPoints: number;
+  readonly myHasMelded: boolean;
+  readonly canMeldNow: boolean;
+  readonly canLayOffNow: boolean;
+  readonly isFirstLap: boolean;
+  readonly isMyTurn: boolean;
+  readonly activePlayerId: string;
+  readonly dealerPlayerId: string;
+  readonly turnDirection: 1 | -1;
+  readonly drawPileCount: number;
+  readonly discardTop: Card | null;
+  readonly discardPrevious: Card | null;
+  readonly tableMelds: readonly TableMeld[];
+  readonly lastDrawnCardId: string | null;
+  readonly players: readonly OpponentPublicView[];
+  readonly roundHistory: readonly RoundSummary[];
+  readonly winnerIds: readonly string[];
+  readonly isLastRound: boolean;
 }

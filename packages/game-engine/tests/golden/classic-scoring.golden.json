@@ -1,0 +1,54 @@
+{
+  "suite": "classic-scoring",
+  "version": 1,
+  "cases": [
+    {
+      "name": "empty_hand_is_zero",
+      "scoringMode": "CLASSIC",
+      "cards": [],
+      "expectedPoints": 0
+    },
+    {
+      "name": "number_cards_face_value",
+      "scoringMode": "CLASSIC",
+      "cards": ["0-H-2", "0-S-5", "0-D-10"],
+      "expectedPoints": 17
+    },
+    {
+      "name": "court_cards_are_10_each",
+      "scoringMode": "CLASSIC",
+      "cards": ["0-H-11", "0-S-12", "0-D-13"],
+      "expectedPoints": 30
+    },
+    {
+      "name": "classic_ace_20_joker_30",
+      "scoringMode": "CLASSIC",
+      "cards": ["0-H-1", "0-JK-1"],
+      "expectedPoints": 50
+    },
+    {
+      "name": "turbo_ace_15_joker_25",
+      "scoringMode": "TURBO",
+      "cards": ["0-H-1", "0-JK-1"],
+      "expectedPoints": 40
+    },
+    {
+      "name": "classic_mixed_hand_total",
+      "scoringMode": "CLASSIC",
+      "cards": ["0-H-1", "0-S-3", "0-D-12", "0-JK-1", "0-C-7"],
+      "expectedPoints": 70
+    },
+    {
+      "name": "turbo_mixed_hand_total",
+      "scoringMode": "TURBO",
+      "cards": ["0-H-1", "0-S-3", "0-D-12", "0-JK-1", "0-C-7"],
+      "expectedPoints": 60
+    },
+    {
+      "name": "two_jokers_classic",
+      "scoringMode": "CLASSIC",
+      "cards": ["0-JK-1", "1-JK-1"],
+      "expectedPoints": 60
+    }
+  ]
+}

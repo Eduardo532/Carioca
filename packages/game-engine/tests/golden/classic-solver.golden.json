@@ -1,0 +1,110 @@
+{
+  "suite": "classic-solver",
+  "version": 1,
+  "cases": [
+    {
+      "name": "solver_r1_finds_two_trios",
+      "roundNumber": 1,
+      "hand": [
+        "0-H-4", "0-S-4", "0-D-4", "0-H-9", "0-S-9", "0-C-9",
+        "0-D-2", "0-C-5", "0-S-7", "0-H-11", "0-D-12", "0-C-13"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 0
+    },
+    {
+      "name": "solver_r2_shared_card_conflict_resolution",
+      "roundNumber": 2,
+      "hand": [
+        "0-H-7", "0-S-7", "0-D-7", "0-C-7",
+        "0-H-8", "0-H-9", "0-H-10",
+        "0-S-2", "0-D-3", "0-C-4", "0-S-12", "0-D-13"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 0
+    },
+    {
+      "name": "solver_r2_circular_run_with_one_joker",
+      "roundNumber": 2,
+      "hand": [
+        "0-H-3", "0-S-3", "0-D-3",
+        "0-S-12", "0-S-13", "0-S-2", "0-JK-1",
+        "0-D-5", "0-C-6", "0-H-8", "0-D-9", "0-C-10"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 1
+    },
+    {
+      "name": "solver_r3_two_runs_same_suit_using_second_deck_duplicates",
+      "roundNumber": 3,
+      "hand": [
+        "0-H-4", "0-H-5", "0-H-6", "0-H-7",
+        "1-H-4", "1-H-5", "1-H-6", "1-H-7",
+        "0-S-2", "0-D-9", "0-C-11", "0-S-13"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 0
+    },
+    {
+      "name": "solver_minimizes_jokers_when_natural_available",
+      "roundNumber": 1,
+      "hand": [
+        "0-H-1", "0-S-1", "0-D-1",
+        "0-H-13", "0-S-13", "0-D-13",
+        "0-JK-1", "1-JK-1", "0-C-2", "0-C-5", "0-D-8", "0-S-9"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 0
+    },
+    {
+      "name": "solver_r1_returns_null_if_only_duplicate_rank_trios",
+      "roundNumber": 1,
+      "hand": [
+        "0-H-7", "0-S-7", "0-D-7", "1-H-7", "1-S-7", "0-C-7",
+        "0-D-2", "0-C-4", "0-S-6", "0-H-9", "0-D-11", "0-C-13"
+      ],
+      "expectedFound": false
+    },
+    {
+      "name": "solver_r4_returns_null_if_three_jokers_needed",
+      "roundNumber": 4,
+      "hand": [
+        "0-H-2", "0-S-2", "0-H-5", "0-S-5", "0-H-9", "0-S-9",
+        "0-JK-1", "1-JK-1", "0-JK-2", "0-C-11", "0-D-12", "0-S-13"
+      ],
+      "expectedFound": false
+    },
+    {
+      "name": "solver_r8_four_trios_with_two_jokers",
+      "roundNumber": 8,
+      "hand": [
+        "0-H-2", "0-S-2", "0-D-2",
+        "0-H-5", "0-S-5", "0-D-5",
+        "0-H-8", "0-S-8", "0-JK-1",
+        "0-H-11", "0-S-11", "1-JK-1"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 2
+    },
+    {
+      "name": "solver_r9_dirty_run_found",
+      "roundNumber": 9,
+      "hand": [
+        "0-H-1", "0-S-2", "0-D-3", "0-C-4", "0-H-5", "0-S-6", "0-D-7",
+        "0-C-8", "0-H-9", "0-S-10", "0-D-11", "0-C-12", "0-H-13", "1-S-7"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 0
+    },
+    {
+      "name": "solver_r10_royal_run_found",
+      "roundNumber": 10,
+      "hand": [
+        "0-D-1", "0-D-2", "0-D-3", "0-D-4", "0-D-5", "0-D-6", "0-D-7",
+        "0-D-8", "0-D-9", "0-D-10", "0-D-11", "0-D-12", "0-D-13", "0-H-5"
+      ],
+      "expectedFound": true,
+      "expectedMaxJokers": 0
+    }
+  ]
+}

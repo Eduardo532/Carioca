@@ -1,0 +1,145 @@
+{
+  "suite": "classic-contracts",
+  "version": 1,
+  "cases": [
+    {
+      "name": "contract_r1_two_trios_valid",
+      "roundNumber": 1,
+      "groups": [
+        ["0-H-3", "0-S-3", "0-D-3"],
+        ["0-H-10", "0-C-10", "0-JK-1"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r1_reject_two_trios_same_rank",
+      "roundNumber": 1,
+      "groups": [
+        ["0-H-7", "0-S-7", "0-D-7"],
+        ["1-H-7", "1-S-7", "0-C-7"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "contract_r1_reject_extra_card_in_trio",
+      "roundNumber": 1,
+      "groups": [
+        ["0-H-3", "0-S-3", "0-D-3", "0-C-3"],
+        ["0-H-10", "0-C-10", "0-S-10"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "contract_r2_trio_and_circular_run_valid",
+      "roundNumber": 2,
+      "groups": [
+        ["0-H-5", "0-S-5", "0-D-5"],
+        ["0-C-12", "0-C-13", "0-C-1", "0-C-2"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r2_reject_swapped_order",
+      "roundNumber": 2,
+      "groups": [
+        ["0-C-12", "0-C-13", "0-C-1", "0-C-2"],
+        ["0-H-5", "0-S-5", "0-D-5"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "contract_r2_reject_reused_card_across_groups",
+      "roundNumber": 2,
+      "groups": [
+        ["0-C-12", "0-S-12", "0-D-12"],
+        ["0-C-12", "0-C-13", "0-C-1", "0-C-2"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "contract_r4_three_trios_with_two_jokers_valid",
+      "roundNumber": 4,
+      "groups": [
+        ["0-H-2", "0-S-2", "0-JK-1"],
+        ["0-H-6", "0-S-6", "1-JK-1"],
+        ["0-H-11", "0-S-11", "0-D-11"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r4_reject_three_jokers_total",
+      "roundNumber": 4,
+      "groups": [
+        ["0-H-2", "0-S-2", "0-JK-1"],
+        ["0-H-6", "0-S-6", "1-JK-1"],
+        ["0-H-11", "0-S-11", "0-JK-2"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "contract_r7_three_runs_valid",
+      "roundNumber": 7,
+      "groups": [
+        ["0-H-1", "0-H-2", "0-H-3", "0-H-4"],
+        ["0-S-5", "0-S-6", "0-S-7", "0-S-8"],
+        ["0-D-10", "0-D-11", "0-D-12", "0-D-13"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r8_four_trios_valid",
+      "roundNumber": 8,
+      "groups": [
+        ["0-H-1", "0-S-1", "0-D-1"],
+        ["0-H-4", "0-S-4", "0-D-4"],
+        ["0-H-8", "0-S-8", "0-D-8"],
+        ["0-H-12", "0-S-12", "0-D-12"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r9_dirty_run_valid",
+      "roundNumber": 9,
+      "groups": [
+        [
+          "0-H-1", "0-S-2", "0-D-3", "0-C-4", "0-H-5", "0-S-6", "0-D-7",
+          "0-C-8", "0-H-9", "0-S-10", "0-D-11", "0-C-12", "0-H-13"
+        ]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r9_reject_joker_in_dirty_run",
+      "roundNumber": 9,
+      "groups": [
+        [
+          "0-H-1", "0-S-2", "0-D-3", "0-C-4", "0-H-5", "0-S-6", "0-D-7",
+          "0-C-8", "0-H-9", "0-S-10", "0-D-11", "0-C-12", "0-JK-1"
+        ]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "contract_r10_royal_run_valid",
+      "roundNumber": 10,
+      "groups": [
+        [
+          "0-H-1", "0-H-2", "0-H-3", "0-H-4", "0-H-5", "0-H-6", "0-H-7",
+          "0-H-8", "0-H-9", "0-H-10", "0-H-11", "0-H-12", "0-H-13"
+        ]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "contract_r10_reject_mixed_suits",
+      "roundNumber": 10,
+      "groups": [
+        [
+          "0-H-1", "0-H-2", "0-H-3", "0-H-4", "0-H-5", "0-H-6", "0-H-7",
+          "0-H-8", "0-H-9", "0-H-10", "0-H-11", "0-H-12", "0-S-13"
+        ]
+      ],
+      "expectedValid": false
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "suite": "classic-layoff",
+  "version": 1,
+  "cases": [
+    {
+      "name": "layoff_trio_add_matching_natural",
+      "meldKind": "TRIO",
+      "meldCards": ["0-H-8", "0-S-8", "0-D-8"],
+      "cardToAdd": "0-C-8",
+      "expectedValid": true,
+      "expectedResolvedRanks": [8, 8, 8, 8]
+    },
+    {
+      "name": "layoff_trio_add_joker_when_none_present",
+      "meldKind": "TRIO",
+      "meldCards": ["0-H-8", "0-S-8", "0-D-8"],
+      "cardToAdd": "0-JK-1",
+      "expectedValid": true,
+      "expectedResolvedRanks": [8, 8, 8, 8]
+    },
+    {
+      "name": "layoff_trio_reject_second_joker",
+      "meldKind": "TRIO",
+      "meldCards": ["0-H-8", "0-S-8", "0-JK-1"],
+      "cardToAdd": "1-JK-1",
+      "expectedValid": false
+    },
+    {
+      "name": "layoff_trio_reject_wrong_rank",
+      "meldKind": "TRIO",
+      "meldCards": ["0-H-8", "0-S-8", "0-D-8"],
+      "cardToAdd": "0-C-9",
+      "expectedValid": false
+    },
+    {
+      "name": "layoff_run_extend_low_end",
+      "meldKind": "RUN",
+      "meldCards": ["0-H-5", "0-H-6", "0-H-7", "0-H-8"],
+      "cardToAdd": "0-H-4",
+      "expectedValid": true,
+      "expectedResolvedRanks": [4, 5, 6, 7, 8]
+    },
+    {
+      "name": "layoff_run_extend_high_end",
+      "meldKind": "RUN",
+      "meldCards": ["0-H-5", "0-H-6", "0-H-7", "0-H-8"],
+      "cardToAdd": "0-H-9",
+      "expectedValid": true,
+      "expectedResolvedRanks": [5, 6, 7, 8, 9]
+    },
+    {
+      "name": "layoff_run_wrap_around_both_ends",
+      "meldKind": "RUN",
+      "meldCards": ["0-D-12", "0-D-13", "0-D-1", "0-D-2"],
+      "cardToAdd": "0-D-3",
+      "expectedValid": true,
+      "expectedResolvedRanks": [12, 13, 1, 2, 3]
+    },
+    {
+      "name": "layoff_run_natural_fills_joker_and_slides_to_end",
+      "meldKind": "RUN",
+      "meldCards": ["0-H-5", "0-H-6", "0-JK-1", "0-H-8"],
+      "cardToAdd": "0-H-7",
+      "preferredSide": "END",
+      "expectedValid": true,
+      "expectedResolvedRanks": [5, 6, 7, 8, 9]
+    },
+    {
+      "name": "layoff_run_add_joker_preferred_start",
+      "meldKind": "RUN",
+      "meldCards": ["0-S-5", "0-S-6", "0-S-7", "0-S-8"],
+      "cardToAdd": "0-JK-1",
+      "preferredSide": "START",
+      "expectedValid": true,
+      "expectedResolvedRanks": [4, 5, 6, 7, 8]
+    },
+    {
+      "name": "layoff_run_reject_second_joker",
+      "meldKind": "RUN",
+      "meldCards": ["0-H-5", "0-H-6", "0-JK-1", "0-H-8"],
+      "cardToAdd": "1-JK-1",
+      "expectedValid": false
+    },
+    {
+      "name": "layoff_run_reject_wrong_suit",
+      "meldKind": "RUN",
+      "meldCards": ["0-H-5", "0-H-6", "0-H-7", "0-H-8"],
+      "cardToAdd": "0-S-9",
+      "expectedValid": false
+    },
+    {
+      "name": "layoff_reject_on_dirty_run",
+      "meldKind": "DIRTY_RUN",
+      "meldCards": [
+        "0-H-1", "0-S-2", "0-D-3", "0-C-4", "0-H-5", "0-S-6", "0-D-7",
+        "0-C-8", "0-H-9", "0-S-10", "0-D-11", "0-C-12", "0-H-13"
+      ],
+      "cardToAdd": "1-H-1",
+      "expectedValid": false
+    }
+  ]
+}
