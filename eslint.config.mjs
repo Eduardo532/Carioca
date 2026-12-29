@@ -38,6 +38,15 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
   // Regla arquitectónica crítica: packages/game-engine debe permanecer 100% puro
   // y portable 1:1 a Kotlin (:core:engine), sin React, DOM, ni Node I/O.
   {
