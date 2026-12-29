@@ -1,9 +1,15 @@
+import { useState } from 'react';
 import { GameTable } from './components/GameTable.js';
-import { QuickStartLauncher } from './components/QuickStartLauncher.js';
+import { LobbyScreen } from './components/LobbyScreen.js';
+import { RulesModal } from './components/RulesModal.js';
+import { SettingsModal } from './components/SettingsModal.js';
 import { useLocalGameStore } from './state/useLocalGameStore.js';
 
 export function App() {
   const store = useLocalGameStore();
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const feltClass = store.prefs.feltTheme === 'night' ? 'felt-night' : 'felt-emerald';
 
   return (
@@ -34,18 +40,35 @@ export function App() {
           onRunAyuda={store.runAyuda}
           onMeld={store.meldFromSlots}
           onLayOff={store.layOffCard}
+          onOpenRules={() => setRulesOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
           onExitToLobby={store.exitToLobby}
         />
       ) : (
-        <QuickStartLauncher
+        <LobbyScreen
           prefs={store.prefs}
           hasSavedMatch={store.hasSavedMatch}
           savedMatchInfo={store.savedMatchInfo}
-          onUpdatePrefs={store.updatePrefs}
+          onOpenRules={() => setRulesOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
           onStartMatch={store.startNewMatch}
           onResumeMatch={store.resumeSavedMatch}
         />
       )}
+
+      <RulesModal
+        isOpen={rulesOpen}
+        initialMode={store.view?.config.mode ?? 'CLASSIC'}
+        onClose={() => setRulesOpen(false)}
+      />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        prefs={store.prefs}
+        onUpdatePrefs={store.updatePrefs}
+        onResetPrefs={store.resetPrefs}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }

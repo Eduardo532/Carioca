@@ -29,6 +29,8 @@ export interface GameTableProps {
   readonly onRunAyuda: () => void;
   readonly onMeld: () => void;
   readonly onLayOff: (cardId: string, meldId: string) => void;
+  readonly onOpenRules: () => void;
+  readonly onOpenSettings: () => void;
   readonly onExitToLobby: () => void;
 }
 
@@ -53,6 +55,8 @@ export function GameTable({
   onRunAyuda,
   onMeld,
   onLayOff,
+  onOpenRules,
+  onOpenSettings,
   onExitToLobby,
 }: GameTableProps) {
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
@@ -106,11 +110,11 @@ export function GameTable({
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col overflow-x-hidden lg:max-w-[720px]">
       {/* Cabecera compacta de 2 filas (mobile-first) */}
       <header className="border-b border-white/10 bg-[#081C18]/90 px-3 py-2 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F5B82E]">
-                Ronda {view.currentRoundIndex + 1}/{view.totalRounds}
+              <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F5B82E]">
+                R{view.currentRoundIndex + 1}/{view.totalRounds}
               </span>
               <h1 className="font-display truncate text-sm font-black text-[#F7F4EC]">
                 {view.contract.label}
@@ -118,20 +122,40 @@ export function GameTable({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              id="game-open-rules-btn"
+              type="button"
+              onClick={onOpenRules}
+              title="Reglas"
+              aria-label="Ver reglas"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/8 text-xs font-extrabold text-[#F7F4EC] hover:bg-white/15"
+            >
+              ?
+            </button>
+            <button
+              id="game-open-settings-btn"
+              type="button"
+              onClick={onOpenSettings}
+              title="Ajustes"
+              aria-label="Abrir ajustes"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/8 text-xs font-bold text-[#F7F4EC] hover:bg-white/15"
+            >
+              ⚙
+            </button>
             <button
               id="open-scoreboard-btn"
               type="button"
               onClick={() => setScoreboardOpen(true)}
-              className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-bold text-[#F5B82E] hover:bg-white/15"
+              className="rounded-full border border-white/15 bg-white/8 px-2 py-1 text-[11px] font-bold text-[#F5B82E] hover:bg-white/15"
             >
-              🏆 {myPublic?.totalScore ?? 0} pts
+              🏆 {myPublic?.totalScore ?? 0}
             </button>
             <button
               id="exit-match-btn"
               type="button"
               onClick={() => setConfirmExitOpen(true)}
-              className="rounded-full border border-[#EF4444]/40 bg-[#EF4444]/15 px-2.5 py-1 text-[11px] font-bold text-[#FCA5A5] hover:bg-[#EF4444]/25"
+              className="rounded-full border border-[#EF4444]/40 bg-[#EF4444]/15 px-2 py-1 text-[11px] font-bold text-[#FCA5A5] hover:bg-[#EF4444]/25"
             >
               Salir
             </button>

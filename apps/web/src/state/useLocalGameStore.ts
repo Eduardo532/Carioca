@@ -15,6 +15,7 @@ import {
   type PlayerGameView,
   type SeededRng,
 } from '@carioca/game-engine';
+import { audioManager } from '../audio/audioManager.js';
 import { BOT_NAMES, type HandSortMode } from '../utils/cardFormat.js';
 
 export type FeltTheme = 'emerald' | 'night';
@@ -26,6 +27,11 @@ export interface UserPrefs {
   readonly cardBack: CardBackTheme;
   readonly sortMode: HandSortMode;
   readonly showBigCallouts: boolean;
+  readonly sfxEnabled: boolean;
+  readonly sfxVolume: number;
+  readonly musicEnabled: boolean;
+  readonly musicVolume: number;
+  readonly vibrationEnabled: boolean;
 }
 
 export interface CalloutBanner {
@@ -57,13 +63,23 @@ const SAVED_MATCH_KEY = 'carioca:saved-match:v1';
 const HUMAN_ID = 'player-1';
 const REVIEW_DURATION_SECONDS = 30;
 
-const DEFAULT_PREFS: UserPrefs = {
+export const DEFAULT_PREFS: UserPrefs = {
   playerName: 'Eduardo',
   feltTheme: 'emerald',
   cardBack: 'classic',
   sortMode: 'RANK',
   showBigCallouts: true,
+  sfxEnabled: true,
+  sfxVolume: 80,
+  musicEnabled: true,
+  musicVolume: 50,
+  vibrationEnabled: true,
 };
+
+function clampVolume(v: unknown, fallback: number): number {
+  if (typeof v !== 'number' || Number.isNaN(v)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
 
 function loadPrefs(): UserPrefs {
   try {
@@ -71,11 +87,19 @@ function loadPrefs(): UserPrefs {
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<UserPrefs>;
     return {
-      playerName: typeof parsed.playerName === 'string' && parsed.playerName.trim() ? parsed.playerName : DEFAULT_PREFS.playerName,
+      playerName:
+        typeof parsed.playerName === 'string' && parsed.playerName.trim()
+          ? parsed.playerName
+          : DEFAULT_PREFS.playerName,
       feltTheme: parsed.feltTheme === 'night' ? 'night' : 'emerald',
       cardBack: parsed.cardBack === 'geometric' ? 'geometric' : 'classic',
       sortMode: parsed.sortMode === 'SUIT' ? 'SUIT' : 'RANK',
       showBigCallouts: parsed.showBigCallouts ?? true,
+      sfxEnabled: parsed.sfxEnabled ?? true,
+      sfxVolume: clampVolume(parsed.sfxVolume, DEFAULT_PREFS.sfxVolume),
+      musicEnabled: parsed.musicEnabled ?? true,
+      musicVolume: clampVolume(parsed.musicVolume, DEFAULT_PREFS.musicVolume),
+      vibrationEnabled: parsed.vibrationEnabled ?? true,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -243,6 +267,7 @@ export function useLocalGameStore() {
 
   const processDomainEvents = useCallback(
     (nextState: GameState, events: readonly DomainEvent[]) => {
+      audioManager.handleDomainEvents(events, HUMAN_ID);
       const nameOf = (id: string) =>
         nextState.players.find((p) => p.id === id)?.name ?? 'Jugador';
       const isBot = (id: string) =>
@@ -320,6 +345,7 @@ export function useLocalGameStore() {
         if (!current) return current;
         const result = reduceGameState(current, command, rngTrackerRef.current.rng);
         if (!result.ok) {
+          audioManager.playSfx('error');
           showToast(result.error.message);
           return current;
         }
@@ -454,6 +480,7 @@ export function useLocalGameStore() {
       cleaned[slotIndex] = [...target, cardId];
       setStagingSlots(cleaned);
       setSelectedCardId(null);
+      audioManager.playSfx('slotPlace');
       syncStagingProgress(cleaned, gameState);
     },
     [gameState, showToast, stagingSlots, syncStagingProgress],
@@ -466,6 +493,7 @@ export function useLocalGameStore() {
         idx === slotIndex ? slot.filter((id) => id !== cardId) : slot,
       );
       setStagingSlots(nextSlots);
+      audioManager.playSfx('tap');
       syncStagingProgress(nextSlots, gameState);
     },
     [gameState, stagingSlots, syncStagingProgress],
@@ -475,6 +503,7 @@ export function useLocalGameStore() {
     if (!gameState) return;
     const empty = emptySlotsForState(gameState);
     setStagingSlots(empty);
+    audioManager.playSfx('tap');
     syncStagingProgress(empty, gameState);
   }, [gameState, syncStagingProgress]);
 
@@ -489,6 +518,7 @@ export function useLocalGameStore() {
       view.config.scoringMode,
     );
     if (!solution) {
+      audioManager.playSfx('error');
       showToast('Todavía no tienes con qué bajarte');
       return;
     }
@@ -496,6 +526,7 @@ export function useLocalGameStore() {
     const filledSlots = solution.map((group) => group.map((c) => c.id));
     setStagingSlots(filledSlots);
     setSelectedCardId(null);
+    audioManager.playSfx('slotPlace');
     syncStagingProgress(filledSlots, gameState);
     showToast(
       view.canMeldNow
@@ -525,6 +556,44 @@ export function useLocalGameStore() {
     [dispatchCommand],
   );
 
+  const selectCard = useCallback((cardId: string | null) => {
+    setSelectedCardId(cardId);
+    if (cardId !== null) {
+      audioManager.playSfx('tap');
+    }
+  }, []);
+
+  const resetPrefs = useCallback(() => {
+    updatePrefs(DEFAULT_PREFS);
+    showToast('Ajustes restablecidos');
+  }, [showToast, updatePrefs]);
+
+  // Sincronizar preferencias de audio y háptica con AudioManager
+  useEffect(() => {
+    audioManager.configure({
+      sfxEnabled: prefs.sfxEnabled,
+      sfxVolume: prefs.sfxVolume,
+      musicEnabled: prefs.musicEnabled,
+      musicVolume: prefs.musicVolume,
+      vibrationEnabled: prefs.vibrationEnabled,
+    });
+  }, [
+    prefs.musicEnabled,
+    prefs.musicVolume,
+    prefs.sfxEnabled,
+    prefs.sfxVolume,
+    prefs.vibrationEnabled,
+  ]);
+
+  // Activar música ambiental solo mientras hay partida activa en mesa
+  useEffect(() => {
+    const inMatch = gameState !== null && gameState.phase !== 'MATCH_FINISHED';
+    audioManager.setMusicActive(inMatch);
+    return () => {
+      audioManager.setMusicActive(false);
+    };
+  }, [gameState]);
+
   // Temporizador de fase de revisión (30s)
   useEffect(() => {
     if (!gameState || gameState.phase !== 'REVIEW_PHASE') return;
@@ -538,13 +607,17 @@ export function useLocalGameStore() {
     return () => window.clearTimeout(id);
   }, [dispatchCommand, gameState, reviewSecondsLeft]);
 
-  // Temporizador de turno humano
+  // Temporizador de turno humano (con tick sonoro en últimos 5s)
   useEffect(() => {
     if (!gameState || turnSecondsLeft === null) return;
     const isHumanTurn =
       gameState.players[gameState.activePlayerIndex]?.id === HUMAN_ID &&
       (gameState.phase === 'TURN_WAIT_DRAW' || gameState.phase === 'TURN_PLAYING');
     if (!isHumanTurn) return;
+
+    if (turnSecondsLeft > 0 && turnSecondsLeft <= 5) {
+      audioManager.playSfx('tick');
+    }
 
     if (turnSecondsLeft <= 0) {
       const view = projectPlayerView(gameState, HUMAN_ID);
@@ -588,6 +661,7 @@ export function useLocalGameStore() {
   return {
     prefs,
     updatePrefs,
+    resetPrefs,
     hasSavedMatch: savedSnapshot !== null,
     savedMatchInfo: savedSnapshot
       ? {
@@ -599,7 +673,7 @@ export function useLocalGameStore() {
     view: playerView,
     stagingSlots,
     selectedCardId,
-    setSelectedCardId,
+    setSelectedCardId: selectCard,
     callout,
     toast,
     botBubbles,
