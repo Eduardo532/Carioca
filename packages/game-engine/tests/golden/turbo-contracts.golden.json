@@ -1,0 +1,73 @@
+{
+  "suite": "turbo-contracts",
+  "version": 1,
+  "cases": [
+    {
+      "name": "turbo_r6_trio_and_run5_valid",
+      "roundNumber": 6,
+      "groups": [
+        ["0-H-4", "0-S-4", "0-D-4"],
+        ["0-C-11", "0-C-12", "0-C-13", "0-C-1", "0-C-2"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "turbo_r6_reject_run4_instead_of_run5",
+      "roundNumber": 6,
+      "groups": [
+        ["0-H-4", "0-S-4", "0-D-4"],
+        ["0-C-11", "0-C-12", "0-C-13", "0-C-1"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "turbo_r7_two_runs_of_5_with_jokers_valid",
+      "roundNumber": 7,
+      "groups": [
+        ["0-H-2", "0-H-3", "0-JK-1", "0-H-5", "0-H-6"],
+        ["0-S-9", "0-S-10", "0-S-11", "1-JK-1", "0-S-13"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "turbo_r8_run_of_7_circular_valid",
+      "roundNumber": 8,
+      "groups": [
+        ["0-D-10", "0-D-11", "0-D-12", "0-D-13", "0-D-1", "0-D-2", "0-D-3"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "turbo_r8_run_of_7_with_one_joker_valid",
+      "roundNumber": 8,
+      "groups": [
+        ["0-H-3", "0-H-4", "0-H-5", "0-JK-1", "0-H-7", "0-H-8", "0-H-9"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "turbo_r8_reject_two_jokers_in_run_of_7",
+      "roundNumber": 8,
+      "groups": [
+        ["0-H-3", "0-H-4", "0-JK-1", "0-H-6", "1-JK-1", "0-H-8", "0-H-9"]
+      ],
+      "expectedValid": false
+    },
+    {
+      "name": "turbo_r9_run_of_8_valid",
+      "roundNumber": 9,
+      "groups": [
+        ["0-S-1", "0-S-2", "0-S-3", "0-S-4", "0-S-5", "0-S-6", "0-S-7", "0-S-8"]
+      ],
+      "expectedValid": true
+    },
+    {
+      "name": "turbo_r9_reject_run_of_7_when_8_required",
+      "roundNumber": 9,
+      "groups": [
+        ["0-S-1", "0-S-2", "0-S-3", "0-S-4", "0-S-5", "0-S-6", "0-S-7"]
+      ],
+      "expectedValid": false
+    }
+  ]
+}

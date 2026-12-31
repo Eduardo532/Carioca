@@ -9,14 +9,18 @@ import {
   reduceGameState,
   type DomainEvent,
   type GameCommand,
+  type GameMode,
   type GameState,
   type LayOffSide,
   type MatchConfig,
   type PlayerGameView,
+  type ScoringMode,
   type SeededRng,
+  type TurboConfig,
 } from '@carioca/game-engine';
 import { audioManager } from '../audio/audioManager.js';
 import { BOT_NAMES, type HandSortMode } from '../utils/cardFormat.js';
+import { TURBO_ACTION_META } from '../utils/turboMeta.js';
 
 export type FeltTheme = 'emerald' | 'night';
 export type CardBackTheme = 'classic' | 'geometric';
@@ -42,10 +46,14 @@ export interface CalloutBanner {
 }
 
 export interface NewMatchOptions {
+  readonly mode: GameMode;
+  readonly scoringMode: ScoringMode;
   readonly playerName: string;
   readonly botCount: number;
   readonly roundNumbers: readonly number[];
   readonly turnTimeSeconds: number | null;
+  readonly jokersPerDeckPair: number;
+  readonly turbo?: TurboConfig;
 }
 
 interface SavedMatchPayload {
@@ -327,6 +335,55 @@ export function useLocalGameStore() {
             triggerCallout('¡CHAN!', 'cyan', `Ganó ${nameOf(ev.winnerId)}`, true);
             setTurnSecondsLeft(null);
             break;
+          case 'BLIND_STEAL_EXECUTED':
+            appendLog(`${nameOf(ev.thiefId)} robó a ciegas a ${nameOf(ev.targetId)}`);
+            if (ev.thiefId === HUMAN_ID) {
+              showToast(`Robaste una carta a ${nameOf(ev.targetId)}`);
+            } else {
+              showBotBubble(ev.thiefId, `¡Robo a ${nameOf(ev.targetId)}!`);
+            }
+            break;
+          case 'ACTION_CARD_PLAYED': {
+            const label = TURBO_ACTION_META[ev.actionType].label;
+            const targetSuffix = ev.targetPlayerId ? ` a ${nameOf(ev.targetPlayerId)}` : '';
+            appendLog(`${nameOf(ev.playerId)} jugó ${label}${targetSuffix}`);
+            if (
+              ev.actionType === 'DESCARGA' ||
+              ev.actionType === 'BOMBA' ||
+              ev.actionType === 'REVERSA' ||
+              ev.actionType === 'REMEZON'
+            ) {
+              triggerCallout(
+                `¡${label}!`,
+                ev.actionType === 'BOMBA' ? 'danger' : 'gold',
+                `${nameOf(ev.playerId)}${targetSuffix}`,
+              );
+            } else if (isBot(ev.playerId)) {
+              showBotBubble(ev.playerId, `¡${label}! ⚡`);
+            }
+            break;
+          }
+          case 'ACTION_BLOCKED_BY_SHIELD':
+            appendLog(
+              `${nameOf(ev.defenderId)} bloqueó ${TURBO_ACTION_META[ev.actionType].label} con Escudo`,
+            );
+            triggerCallout(
+              '¡Escudo!',
+              'cyan',
+              `${nameOf(ev.defenderId)} bloqueó ${TURBO_ACTION_META[ev.actionType].label}`,
+            );
+            break;
+          case 'ACTION_CARD_GRANTED':
+            if (ev.playerId === HUMAN_ID) {
+              showToast(`+1 carta de acción: ${TURBO_ACTION_META[ev.actionCard.type].label}`);
+            }
+            break;
+          case 'TURN_SKIPPED':
+            appendLog(`${nameOf(ev.skippedPlayerId)} perdió su turno (Descarga)`);
+            if (isBot(ev.skippedPlayerId)) {
+              showBotBubble(ev.skippedPlayerId, '¡Perdí el turno! ⊘');
+            }
+            break;
           case 'MATCH_FINISHED':
             setTurnSecondsLeft(null);
             break;
@@ -385,12 +442,13 @@ export function useLocalGameStore() {
       rngTrackerRef.current = createTrackingRng(seed, 0);
 
       const config: MatchConfig = {
-        mode: 'CLASSIC',
-        scoringMode: 'CLASSIC',
+        mode: options.mode,
+        scoringMode: options.scoringMode,
         roundNumbers:
           options.roundNumbers.length > 0 ? [...options.roundNumbers] : [...CLASSIC_PRESETS.RAPIDA],
         turnTimeSeconds: options.turnTimeSeconds,
-        jokersPerDeckPair: 4,
+        jokersPerDeckPair: options.jokersPerDeckPair,
+        turbo: options.mode === 'TURBO' ? options.turbo : undefined,
       };
 
       const bots = Array.from({ length: options.botCount }, (_, i) => ({

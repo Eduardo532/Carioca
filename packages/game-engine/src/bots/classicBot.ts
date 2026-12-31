@@ -124,8 +124,10 @@ export function evaluateHandForContract(
       bySuit.get(card.suit as RegularSuit)?.add(card.rank);
     }
 
+    const assignedSuitIdx = seatIndex % 4;
     const windowScores: number[] = [];
-    for (const suit of REGULAR_SUITS) {
+    for (let sIdx = 0; sIdx < REGULAR_SUITS.length; sIdx++) {
+      const suit = REGULAR_SUITS[sIdx]!;
       const ranks = bySuit.get(suit)!;
       if (ranks.size === 0) continue;
 
@@ -139,7 +141,11 @@ export function evaluateHandForContract(
         if (hits > bestInSuit) bestInSuit = hits;
       }
 
-      if (bestInSuit >= targetLen) {
+      if (targetLen >= 6) {
+        // Escalas largas de Modo Turbo (Escala de 7 y Escala de 8): recompensa granular por cada carta
+        const diversityBonus = sIdx === assignedSuitIdx ? 12 : 0;
+        windowScores.push(bestInSuit * 16 + diversityBonus);
+      } else if (bestInSuit >= targetLen) {
         windowScores.push(44);
       } else if (bestInSuit === targetLen - 1) {
         windowScores.push(24);
@@ -244,8 +250,125 @@ function chooseBestDiscard(
   return bestCard;
 }
 
+function pickBestTurboAttackTarget(
+  view: PlayerGameView,
+  minCards = 1,
+): string | null {
+  const candidates = view.players.filter(
+    (p) => p.id !== view.viewerId && p.cardCount >= minCards,
+  );
+  if (candidates.length === 0) return null;
+
+  // Preferir rivales sin escudo y más cerca de ganar (bajados o con menos cartas)
+  const sorted = [...candidates].sort((a, b) => {
+    const shieldDiff = (a.hasShield ? 1 : 0) - (b.hasShield ? 1 : 0);
+    if (shieldDiff !== 0) return shieldDiff;
+    const meldedDiff = (b.hasMelded ? 1 : 0) - (a.hasMelded ? 1 : 0);
+    if (meldedDiff !== 0) return meldedDiff;
+    return a.cardCount - b.cardCount;
+  });
+  return sorted[0]!.id;
+}
+
+function chooseTurboActionCommand(view: PlayerGameView): GameCommand | null {
+  if (view.config.mode !== 'TURBO' || view.actionUsedThisTurn || view.myActionCards.length === 0) {
+    return null;
+  }
+  const playerId = view.viewerId;
+
+  // 1) Escudo defensivo si no tenemos escudo activo
+  const shieldCard = view.myActionCards.find((a) => a.type === 'ESCUDO');
+  if (shieldCard && !view.myHasShield) {
+    return { type: 'PLAY_ACTION_CARD', playerId, actionCardId: shieldCard.id };
+  }
+
+  // 2) Descarga contra el siguiente jugador
+  const descarga = view.myActionCards.find((a) => a.type === 'DESCARGA');
+  if (descarga) {
+    return { type: 'PLAY_ACTION_CARD', playerId, actionCardId: descarga.id };
+  }
+
+  // 3) Bomba contra el líder / rival con menos cartas (si hay cartas en el mazo)
+  const bomba = view.myActionCards.find((a) => a.type === 'BOMBA');
+  if (bomba && view.drawPileCount >= 4) {
+    const targetId = pickBestTurboAttackTarget(view, 3);
+    if (targetId) {
+      return {
+        type: 'PLAY_ACTION_CARD',
+        playerId,
+        actionCardId: bomba.id,
+        targetPlayerId: targetId,
+      };
+    }
+  }
+
+  // 4) Atraco (robar carta elegida) si hay cartas en el mazo para reponer al rival
+  const atraco = view.myActionCards.find((a) => a.type === 'ATRACO');
+  if (atraco && view.drawPileCount >= 2) {
+    const targetId = pickBestTurboAttackTarget(view, 1);
+    if (targetId) {
+      return {
+        type: 'PLAY_ACTION_CARD',
+        playerId,
+        actionCardId: atraco.id,
+        targetPlayerId: targetId,
+        targetCardIndex: 0,
+      };
+    }
+  }
+
+  // 5) Cambiazo: botar 3 cartas menos útiles si aún no se baja y tiene mano >= 5
+  const cambiazo = view.myActionCards.find((a) => a.type === 'CAMBIAZO');
+  if (cambiazo && !view.myHasMelded && view.myHand.length >= 5 && view.drawPileCount >= 4) {
+    const nonJokers = view.myHand.filter((c) => !isJoker(c));
+    if (nonJokers.length >= 3) {
+      const picks: string[] = [];
+      let remaining = [...view.myHand];
+      for (let i = 0; i < 3; i++) {
+        const worst = chooseBestDiscard(view, remaining, null);
+        picks.push(worst.id);
+        remaining = remaining.filter((c) => c.id !== worst.id);
+      }
+      return {
+        type: 'PLAY_ACTION_CARD',
+        playerId,
+        actionCardId: cambiazo.id,
+        discardCardIds: picks,
+      };
+    }
+  }
+
+  // 6) Intercambio si aún no está bajado y tiene >= 2 cartas
+  const intercambio = view.myActionCards.find((a) => a.type === 'INTERCAMBIO');
+  if (intercambio && !view.myHasMelded && view.myHand.length >= 2) {
+    const targetId = pickBestTurboAttackTarget(view, 1);
+    if (targetId) {
+      return {
+        type: 'PLAY_ACTION_CARD',
+        playerId,
+        actionCardId: intercambio.id,
+        targetPlayerId: targetId,
+      };
+    }
+  }
+
+  // 7) Reversa
+  const reversa = view.myActionCards.find((a) => a.type === 'REVERSA');
+  if (reversa) {
+    return { type: 'PLAY_ACTION_CARD', playerId, actionCardId: reversa.id };
+  }
+
+  // 8) Remezón cuando el mazo está bajo
+  const remezon = view.myActionCards.find((a) => a.type === 'REMEZON');
+  if (remezon && view.drawPileCount < 20) {
+    return { type: 'PLAY_ACTION_CARD', playerId, actionCardId: remezon.id };
+  }
+
+  return null;
+}
+
 /**
- * Decide la próxima acción legal de un bot usando EXCLUSIVAMENTE PlayerGameView
+ * Decide la próxima acción legal de un bot (Clásico y Turbo) usando EXCLUSIVAMENTE PlayerGameView
  * (nunca ve cartas privadas de rivales ni el contenido del mazo).
  */
 export function chooseClassicBotCommand(view: PlayerGameView): GameCommand | null {
@@ -264,6 +387,14 @@ export function chooseClassicBotCommand(view: PlayerGameView): GameCommand | nul
   }
 
   if (view.phase === 'TURN_WAIT_DRAW') {
+    // En Turbo: jugar Visión antes de robar si la tenemos en mano
+    if (view.config.mode === 'TURBO' && !view.actionUsedThisTurn) {
+      const vision = view.myActionCards.find((a) => a.type === 'VISION');
+      if (vision && view.drawPileCount >= 3) {
+        return { type: 'PLAY_ACTION_CARD', playerId, actionCardId: vision.id };
+      }
+    }
+
     const top = view.discardTop;
     if (!top) {
       return { type: 'DRAW_FROM_DECK', playerId };
@@ -319,11 +450,30 @@ export function chooseClassicBotCommand(view: PlayerGameView): GameCommand | nul
       }
     }
 
+    // En Modo Turbo: usar Robo ciego estratégicamente si hay un rival elegible y mazo suficiente
+    if (
+      view.config.mode === 'TURBO' &&
+      view.myBlindStealsRemaining > 0 &&
+      view.drawPileCount >= 2 &&
+      view.roundTurnsCompleted % 3 === 1
+    ) {
+      const stealTargets = view.players
+        .filter((p) => p.canBeBlindStolen)
+        .sort((a, b) => a.cardCount - b.cardCount);
+      if (stealTargets[0]) {
+        return {
+          type: 'BLIND_STEAL',
+          playerId,
+          targetPlayerId: stealTargets[0].id,
+        };
+      }
+    }
+
     return { type: 'DRAW_FROM_DECK', playerId };
   }
 
   if (view.phase === 'TURN_PLAYING') {
-    // 1) Intentar bajarse si corresponde
+    // 1) Intentar bajarse si corresponde (en Turbo también otorga +1 carta de acción)
     if (view.canMeldNow) {
       const solution = findContractMelds(view.myHand, view.contract, view.config.scoringMode);
       if (solution) {
@@ -335,7 +485,13 @@ export function chooseClassicBotCommand(view: PlayerGameView): GameCommand | nul
       }
     }
 
-    // 2) Intentar agregar cartas a la mesa (priorizando las más caras)
+    // 2) En Modo Turbo, jugar carta de acción táctica si corresponde (máx 1 por turno)
+    const turboAction = chooseTurboActionCommand(view);
+    if (turboAction) {
+      return turboAction;
+    }
+
+    // 3) Intentar agregar cartas a la mesa (priorizando las más caras)
     if (view.canLayOffNow) {
       const sortedHand = [...view.myHand].sort(
         (a, b) =>
@@ -359,7 +515,7 @@ export function chooseClassicBotCommand(view: PlayerGameView): GameCommand | nul
       }
     }
 
-    // 3) Botar la carta menos útil (solo evitamos re-botar cartas recién tomadas del POZO)
+    // 4) Botar la carta menos útil (solo evitamos re-botar cartas recién tomadas del POZO)
     const avoidId = view.lastDrawSource === 'DISCARD' ? view.lastDrawnCardId : null;
     const toDiscard = chooseBestDiscard(view, view.myHand, avoidId);
     return {
@@ -371,3 +527,5 @@ export function chooseClassicBotCommand(view: PlayerGameView): GameCommand | nul
 
   return null;
 }
+
+export const chooseBotCommand = chooseClassicBotCommand;

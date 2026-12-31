@@ -1,14 +1,25 @@
 import { useState } from 'react';
-import { CLASSIC_CONTRACTS, CLASSIC_PRESETS } from '@carioca/game-engine';
+import {
+  CLASSIC_CONTRACTS,
+  CLASSIC_PRESETS,
+  TURBO_CONTRACTS,
+  TURBO_PRESETS,
+  type GameMode,
+  type ScoringMode,
+} from '@carioca/game-engine';
 import heartSvg from '@assets/suits/heart.svg';
 import spadeSvg from '@assets/suits/spade.svg';
 import jokerSvg from '@assets/cards/joker.svg';
 import type { NewMatchOptions, UserPrefs } from '../state/useLocalGameStore.js';
 
 type LobbyTab = 'BOTS' | 'LAN' | 'CODE';
-type PresetKey = 'RAPIDA' | 'CASUAL' | 'COMPLETA' | 'CUSTOM';
+type ClassicPresetKey = 'RAPIDA' | 'CASUAL' | 'COMPLETA' | 'CUSTOM';
+type TurboPresetKey = 'EXPRESS' | 'COMPLETA' | 'CUSTOM';
 
-const PRESETS: Record<Exclude<PresetKey, 'CUSTOM'>, { label: string; desc: string; rounds: readonly number[] }> = {
+const CLASSIC_PRESET_META: Record<
+  Exclude<ClassicPresetKey, 'CUSTOM'>,
+  { label: string; desc: string; rounds: readonly number[] }
+> = {
   RAPIDA: {
     label: 'Rápida',
     desc: '3 rondas · 2 tríos, 1 trío y 1 escala, Escala sucia',
@@ -26,11 +37,43 @@ const PRESETS: Record<Exclude<PresetKey, 'CUSTOM'>, { label: string; desc: strin
   },
 };
 
+const TURBO_PRESET_META: Record<
+  Exclude<TurboPresetKey, 'CUSTOM'>,
+  { label: string; desc: string; rounds: readonly number[] }
+> = {
+  EXPRESS: {
+    label: 'Express',
+    desc: '5 rondas · Rondas 1, 3, 5, 7 y 9 hasta Escala de 8',
+    rounds: TURBO_PRESETS.EXPRESS,
+  },
+  COMPLETA: {
+    label: 'Completa',
+    desc: '9 rondas · Todos los contratos Turbo',
+    rounds: TURBO_PRESETS.COMPLETA,
+  },
+};
+
 const HOW_TO_PLAY_STEPS = [
-  { num: '1', title: 'Arma tus sub-manos', text: 'Toca o arrastra tus cartas a los espacios del contrato mientras esperas tu turno.' },
-  { num: '2', title: 'Roba y bota', text: 'En tu turno saca 1 carta del Mazo o del Pozo, y al cerrar bota 1 carta.' },
-  { num: '3', title: '¡Bájate y agrega!', text: 'Desde la 2ª vuelta bájate con el contrato exacto (o usa ✦ Ayuda). En turnos siguientes agrega cartas a la mesa.' },
-  { num: '4', title: 'Haz ¡CHAN!', text: 'Quien se queda sin cartas suma 0 puntos. Al final gana quien tenga el puntaje total más bajo.' },
+  {
+    num: '1',
+    title: 'Arma tus sub-manos',
+    text: 'Toca o arrastra tus cartas a los espacios del contrato mientras esperas tu turno.',
+  },
+  {
+    num: '2',
+    title: 'Roba y bota',
+    text: 'En tu turno saca 1 carta del Mazo o del Pozo (o Robo ciego en Turbo), y al cerrar bota 1 carta.',
+  },
+  {
+    num: '3',
+    title: '¡Bájate y agrega!',
+    text: 'Desde la 2ª vuelta bájate con el contrato exacto (o usa ✦ Ayuda). En turnos siguientes agrega cartas a la mesa.',
+  },
+  {
+    num: '4',
+    title: 'Haz ¡CHAN!',
+    text: 'Quien se queda sin cartas suma 0 puntos. Al final gana quien tenga el puntaje total más bajo.',
+  },
 ] as const;
 
 export interface LobbyScreenProps {
@@ -57,33 +100,66 @@ export function LobbyScreen({
   onResumeMatch,
 }: LobbyScreenProps) {
   const [tab, setTab] = useState<LobbyTab>('BOTS');
+  const [mode, setMode] = useState<GameMode>('CLASSIC');
   const [name, setName] = useState(prefs.playerName);
   const [botCount, setBotCount] = useState<number>(3);
-  const [preset, setPreset] = useState<PresetKey>('RAPIDA');
-  const [customRounds, setCustomRounds] = useState<number[]>([1, 2, 4, 9]);
+  const [classicPreset, setClassicPreset] = useState<ClassicPresetKey>('RAPIDA');
+  const [classicCustomRounds, setClassicCustomRounds] = useState<number[]>([1, 2, 4, 9]);
+  const [turboPreset, setTurboPreset] = useState<TurboPresetKey>('EXPRESS');
+  const [turboCustomRounds, setTurboCustomRounds] = useState<number[]>([1, 3, 5, 7, 9]);
   const [turnTime, setTurnTime] = useState<number | null>(45);
+
+  // Opciones configurables de Modo Turbo
+  const [turboInitialCards, setTurboInitialCards] = useState<9 | 10 | 11 | 12>(11);
+  const [turboActionCards, setTurboActionCards] = useState<boolean>(true);
+  const [turboBlindSteal, setTurboBlindSteal] = useState<boolean>(true);
+  const [turboJokers, setTurboJokers] = useState<0 | 2 | 4>(4);
+  const [turboScoring, setTurboScoring] = useState<ScoringMode>('TURBO');
+
   const [roomCode, setRoomCode] = useState('');
   const [showGuide, setShowGuide] = useState(false);
 
   const selectedRounds =
-    preset === 'CUSTOM' ? customRounds : PRESETS[preset].rounds;
+    mode === 'CLASSIC'
+      ? classicPreset === 'CUSTOM'
+        ? classicCustomRounds
+        : CLASSIC_PRESET_META[classicPreset].rounds
+      : turboPreset === 'CUSTOM'
+        ? turboCustomRounds
+        : TURBO_PRESET_META[turboPreset].rounds;
 
   const toggleCustomRound = (roundNum: number) => {
-    setCustomRounds((prev) => {
+    const updater = (prev: number[]) => {
       if (prev.includes(roundNum)) {
-        if (prev.length === 1) return prev; // Siempre al menos 1 ronda
+        if (prev.length === 1) return prev;
         return prev.filter((r) => r !== roundNum);
       }
       return [...prev, roundNum].sort((a, b) => a - b);
-    });
+    };
+    if (mode === 'CLASSIC') {
+      setClassicCustomRounds(updater);
+    } else {
+      setTurboCustomRounds(updater);
+    }
   };
 
   const handleStart = () => {
     onStartMatch({
+      mode,
+      scoringMode: mode === 'TURBO' ? turboScoring : 'CLASSIC',
       playerName: name,
       botCount,
       roundNumbers: selectedRounds,
       turnTimeSeconds: turnTime,
+      jokersPerDeckPair: mode === 'TURBO' ? turboJokers : 4,
+      turbo:
+        mode === 'TURBO'
+          ? {
+              initialCards: turboInitialCards,
+              actionCardsEnabled: turboActionCards,
+              blindStealEnabled: turboBlindSteal,
+            }
+          : undefined,
     });
   };
 
@@ -130,7 +206,7 @@ export function LobbyScreen({
           CARIOCA
         </h1>
         <p className="mt-0.5 text-xs text-[#B8CDC7]">
-          Contra bots o con tus amigos en red local · Sin cuentas ni internet
+          Contra bots o con tus amigos en red local · Clásico y Turbo ⚡
         </p>
       </header>
 
@@ -202,6 +278,37 @@ export function LobbyScreen({
               </button>
             )}
 
+            {/* Selector Clásico | Turbo ⚡ */}
+            <div>
+              <span className="mb-1.5 block text-xs font-bold text-[#B8CDC7]">Modo de juego</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  id="mode-classic-btn"
+                  type="button"
+                  onClick={() => setMode('CLASSIC')}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    mode === 'CLASSIC'
+                      ? 'bg-[#F5B82E] text-[#1A1204]'
+                      : 'bg-white/8 text-[#F7F4EC] hover:bg-white/15'
+                  }`}
+                >
+                  Clásico
+                </button>
+                <button
+                  id="mode-turbo-btn"
+                  type="button"
+                  onClick={() => setMode('TURBO')}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    mode === 'TURBO'
+                      ? 'bg-[#F97316] text-white shadow-[0_0_12px_rgba(249,115,22,0.35)]'
+                      : 'bg-white/8 text-[#F7F4EC] hover:bg-white/15'
+                  }`}
+                >
+                  Turbo ⚡
+                </button>
+              </div>
+            </div>
+
             {/* Rivales */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
@@ -228,80 +335,243 @@ export function LobbyScreen({
               </div>
             </div>
 
-            {/* Rondas + Elegir rondas */}
+            {/* Rondas (Clásico o Turbo) */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-xs font-bold text-[#B8CDC7]">Rondas (Clásico)</span>
+                <span className="text-xs font-bold text-[#B8CDC7]">
+                  Rondas ({mode === 'TURBO' ? 'Turbo' : 'Clásico'})
+                </span>
                 <span className="text-[11px] font-semibold text-[#2DD4BF]">
                   {selectedRounds.length} {selectedRounds.length === 1 ? 'ronda' : 'rondas'}
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    { key: 'RAPIDA', label: 'Rápida' },
-                    { key: 'CASUAL', label: 'Casual' },
-                    { key: 'COMPLETA', label: 'Completa' },
-                    { key: 'CUSTOM', label: 'Elegir' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.key}
-                    id={`preset-${item.key.toLowerCase()}-btn`}
-                    type="button"
-                    onClick={() => setPreset(item.key)}
-                    className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
-                      preset === item.key
-                        ? 'bg-[#F5B82E] text-[#1A1204]'
-                        : 'bg-white/8 text-[#F7F4EC] hover:bg-white/15'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              {preset !== 'CUSTOM' ? (
-                <p className="mt-1.5 text-[11px] text-[#B8CDC7]">{PRESETS[preset].desc}</p>
-              ) : (
-                <div className="mt-2 rounded-xl border border-white/10 bg-black/25 p-2.5">
-                  <div className="mb-2 flex items-center justify-between text-[10px]">
-                    <span className="font-bold text-[#B8CDC7]">
-                      Toca las rondas que quieres jugar:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setCustomRounds([...CLASSIC_PRESETS.COMPLETA])}
-                      className="font-bold text-[#2DD4BF] hover:underline"
-                    >
-                      Todas
-                    </button>
+              {mode === 'CLASSIC' ? (
+                <>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        { key: 'RAPIDA', label: 'Rápida' },
+                        { key: 'CASUAL', label: 'Casual' },
+                        { key: 'COMPLETA', label: 'Completa' },
+                        { key: 'CUSTOM', label: 'Elegir' },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.key}
+                        id={`preset-${item.key.toLowerCase()}-btn`}
+                        type="button"
+                        onClick={() => setClassicPreset(item.key)}
+                        className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
+                          classicPreset === item.key
+                            ? 'bg-[#F5B82E] text-[#1A1204]'
+                            : 'bg-white/8 text-[#F7F4EC] hover:bg-white/15'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {CLASSIC_CONTRACTS.map((c) => {
-                      const active = customRounds.includes(c.roundNumber);
-                      return (
+                  {classicPreset !== 'CUSTOM' ? (
+                    <p className="mt-1.5 text-[11px] text-[#B8CDC7]">
+                      {CLASSIC_PRESET_META[classicPreset].desc}
+                    </p>
+                  ) : (
+                    <div className="mt-2 rounded-xl border border-white/10 bg-black/25 p-2.5">
+                      <div className="mb-2 flex items-center justify-between text-[10px]">
+                        <span className="font-bold text-[#B8CDC7]">
+                          Toca las rondas que quieres jugar:
+                        </span>
                         <button
-                          key={c.id}
                           type="button"
-                          data-custom-round={c.roundNumber}
-                          onClick={() => toggleCustomRound(c.roundNumber)}
-                          className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition ${
-                            active
-                              ? 'border-[#2DD4BF] bg-[#2DD4BF]/18 text-white'
-                              : 'border-white/10 bg-white/5 text-[#B8CDC7]/75 hover:bg-white/10'
-                          }`}
+                          onClick={() => setClassicCustomRounds([...CLASSIC_PRESETS.COMPLETA])}
+                          className="font-bold text-[#2DD4BF] hover:underline"
                         >
-                          <span className={active ? 'font-extrabold text-[#2DD4BF]' : ''}>
-                            {c.roundNumber}.
-                          </span>{' '}
-                          {c.label}
+                          Todas
                         </button>
-                      );
-                    })}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {CLASSIC_CONTRACTS.map((c) => {
+                          const active = classicCustomRounds.includes(c.roundNumber);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              data-custom-round={c.roundNumber}
+                              onClick={() => toggleCustomRound(c.roundNumber)}
+                              className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition ${
+                                active
+                                  ? 'border-[#2DD4BF] bg-[#2DD4BF]/18 text-white'
+                                  : 'border-white/10 bg-white/5 text-[#B8CDC7]/75 hover:bg-white/10'
+                              }`}
+                            >
+                              <span className={active ? 'font-extrabold text-[#2DD4BF]' : ''}>
+                                {c.roundNumber}.
+                              </span>{' '}
+                              {c.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { key: 'EXPRESS', label: 'Express (5)' },
+                        { key: 'COMPLETA', label: 'Completa (9)' },
+                        { key: 'CUSTOM', label: 'Elegir' },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.key}
+                        id={`turbo-preset-${item.key.toLowerCase()}-btn`}
+                        type="button"
+                        onClick={() => setTurboPreset(item.key)}
+                        className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
+                          turboPreset === item.key
+                            ? 'bg-[#F97316] text-white'
+                            : 'bg-white/8 text-[#F7F4EC] hover:bg-white/15'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                   </div>
-                </div>
+                  {turboPreset !== 'CUSTOM' ? (
+                    <p className="mt-1.5 text-[11px] text-[#B8CDC7]">
+                      {TURBO_PRESET_META[turboPreset].desc}
+                    </p>
+                  ) : (
+                    <div className="mt-2 rounded-xl border border-[#F97316]/30 bg-black/25 p-2.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {TURBO_CONTRACTS.map((c) => {
+                          const active = turboCustomRounds.includes(c.roundNumber);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              data-custom-round={c.roundNumber}
+                              onClick={() => toggleCustomRound(c.roundNumber)}
+                              className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition ${
+                                active
+                                  ? 'border-[#F97316] bg-[#F97316]/20 text-white'
+                                  : 'border-white/10 bg-white/5 text-[#B8CDC7]/75 hover:bg-white/10'
+                              }`}
+                            >
+                              <span className={active ? 'font-extrabold text-[#F97316]' : ''}>
+                                {c.roundNumber}.
+                              </span>{' '}
+                              {c.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Opciones específicas de Modo Turbo */}
+                  <div className="mt-3 space-y-2.5 rounded-xl border border-[#F97316]/30 bg-[#F97316]/8 p-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="mb-1 block text-[10px] font-bold text-[#B8CDC7]">
+                          Cartas iniciales
+                        </span>
+                        <div className="grid grid-cols-4 gap-1">
+                          {([9, 10, 11, 12] as const).map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => setTurboInitialCards(n)}
+                              className={`rounded-lg py-1 text-[11px] font-extrabold ${
+                                turboInitialCards === n
+                                  ? 'bg-[#F97316] text-white'
+                                  : 'bg-white/10 text-[#B8CDC7]'
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="mb-1 block text-[10px] font-bold text-[#B8CDC7]">
+                          Comodines
+                        </span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {([0, 2, 4] as const).map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => setTurboJokers(n)}
+                              className={`rounded-lg py-1 text-[11px] font-extrabold ${
+                                turboJokers === n
+                                  ? 'bg-[#F97316] text-white'
+                                  : 'bg-white/10 text-[#B8CDC7]'
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTurboActionCards((v) => !v)}
+                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${
+                          turboActionCards
+                            ? 'border-[#F97316] bg-[#F97316]/25 text-white'
+                            : 'border-white/10 bg-black/25 text-[#B8CDC7]'
+                        }`}
+                      >
+                        Acciones: {turboActionCards ? 'Sí ⚡' : 'No'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTurboBlindSteal((v) => !v)}
+                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${
+                          turboBlindSteal
+                            ? 'border-[#F5B82E] bg-[#F5B82E]/20 text-[#F5B82E]'
+                            : 'border-white/10 bg-black/25 text-[#B8CDC7]'
+                        }`}
+                      >
+                        Robo ciego: {turboBlindSteal ? 'Sí' : 'No'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTurboScoring('TURBO')}
+                        className={`rounded-lg py-1 text-[10px] font-bold ${
+                          turboScoring === 'TURBO'
+                            ? 'bg-white text-[#0A2420]'
+                            : 'bg-white/8 text-[#B8CDC7]'
+                        }`}
+                      >
+                        Puntaje Turbo (As 15 · JK 25)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTurboScoring('CLASSIC')}
+                        className={`rounded-lg py-1 text-[10px] font-bold ${
+                          turboScoring === 'CLASSIC'
+                            ? 'bg-white text-[#0A2420]'
+                            : 'bg-white/8 text-[#B8CDC7]'
+                        }`}
+                      >
+                        Puntaje Clásico (As 20 · JK 30)
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
 
@@ -382,9 +652,13 @@ export function LobbyScreen({
             id="start-bots-match-btn"
             type="button"
             onClick={handleStart}
-            className="font-display w-full rounded-2xl bg-[#F5B82E] py-3.5 text-base font-black tracking-wide text-[#1A1204] shadow-[0_8px_24px_rgba(245,184,46,0.35)] transition hover:bg-[#FFCA4B] active:scale-[0.98]"
+            className={`font-display w-full rounded-2xl py-3.5 text-base font-black tracking-wide transition active:scale-[0.98] ${
+              mode === 'TURBO'
+                ? 'bg-[#F97316] text-white shadow-[0_8px_24px_rgba(249,115,22,0.38)] hover:bg-[#FB923C]'
+                : 'bg-[#F5B82E] text-[#1A1204] shadow-[0_8px_24px_rgba(245,184,46,0.35)] hover:bg-[#FFCA4B]'
+            }`}
           >
-            Repartir contra bots
+            {mode === 'TURBO' ? 'Repartir Turbo ⚡' : 'Repartir contra bots'}
           </button>
         </div>
       )}

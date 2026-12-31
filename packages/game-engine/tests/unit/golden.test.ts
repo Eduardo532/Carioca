@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLASSIC_CONTRACTS,
+  TURBO_CONTRACTS,
   calculateHandPoints,
+  createMatch,
+  createSeededRng,
   findContractMelds,
   isJoker,
+  reduceGameState,
   validateContractMeld,
   validateLayOff,
   validateMeldByKind,
+  type ActionCardType,
   type Card,
+  type GameState,
   type LayOffSide,
   type MeldKind,
   type Rank,
@@ -20,6 +26,8 @@ import contractsGolden from '../golden/classic-contracts.golden.json' with { typ
 import layoffGolden from '../golden/classic-layoff.golden.json' with { type: 'json' };
 import solverGolden from '../golden/classic-solver.golden.json' with { type: 'json' };
 import scoringGolden from '../golden/classic-scoring.golden.json' with { type: 'json' };
+import turboContractsGolden from '../golden/turbo-contracts.golden.json' with { type: 'json' };
+import turboActionsGolden from '../golden/turbo-actions.golden.json' with { type: 'json' };
 
 const CODE_TO_SUIT: Record<string, RegularSuit> = {
   H: 'HEARTS',
@@ -133,6 +141,129 @@ describe('Golden Tests JSON — classic-scoring', () => {
     it(tc.name, () => {
       const cards = tc.cards.map(parseCardId);
       expect(calculateHandPoints(cards, tc.scoringMode as ScoringMode)).toBe(tc.expectedPoints);
+    });
+  }
+});
+
+describe('Golden Tests JSON — turbo-contracts', () => {
+  for (const tc of turboContractsGolden.cases) {
+    it(tc.name, () => {
+      const contract = TURBO_CONTRACTS.find((c) => c.roundNumber === tc.roundNumber)!;
+      const groups = tc.groups.map((group) => group.map(parseCardId));
+      const result = validateContractMeld(contract, groups);
+      expect(result.valid).toBe(tc.expectedValid);
+    });
+  }
+});
+
+describe('Golden Tests JSON — turbo-actions', () => {
+  for (const tc of turboActionsGolden.cases) {
+    it(tc.name, () => {
+      const rng = createSeededRng(777);
+      const created = createMatch(
+        {
+          mode: 'TURBO',
+          scoringMode: 'TURBO',
+          roundNumbers: [1],
+          turnTimeSeconds: 45,
+          jokersPerDeckPair: 4,
+          turbo: { initialCards: 11, actionCardsEnabled: true, blindStealEnabled: true },
+        },
+        [
+          { id: 'p1', name: 'Actor', isBot: false },
+          { id: 'p2', name: 'Target', isBot: false },
+          { id: 'p3', name: 'Other', isBot: false },
+        ],
+        rng,
+      );
+
+      const actionId = 'act-golden-1';
+      const actionType = tc.actionType as ActionCardType;
+      const state: GameState = {
+        ...created.state,
+        phase: tc.phase as GameState['phase'],
+        activePlayerIndex: 0,
+        actionUsedThisTurn: 'actionUsedThisTurn' in tc ? Boolean(tc.actionUsedThisTurn) : false,
+        players: created.state.players.map((p, idx) => {
+          if (idx === 0) {
+            return {
+              ...p,
+              actionCards: [{ id: actionId, type: actionType }],
+              hasShield: 'actorHasShield' in tc ? Boolean(tc.actorHasShield) : false,
+            };
+          }
+          if (idx === 1) {
+            return {
+              ...p,
+              hasShield: 'targetHasShield' in tc ? Boolean(tc.targetHasShield) : false,
+            };
+          }
+          return p;
+        }),
+      };
+
+      const actorHandBefore = state.players[0]!.hand.length;
+      const targetHandBefore = state.players[1]!.hand.length;
+      const discardBefore = state.discardPile.length;
+
+      const discardCardIds =
+        'discardCount' in tc && typeof tc.discardCount === 'number'
+          ? state.players[0]!.hand.slice(0, tc.discardCount).map((c) => c.id)
+          : undefined;
+
+      const res = reduceGameState(
+        state,
+        {
+          type: 'PLAY_ACTION_CARD',
+          playerId: 'p1',
+          actionCardId: actionId,
+          targetPlayerId: 'p2',
+          targetCardIndex: 'targetCardIndex' in tc ? tc.targetCardIndex : undefined,
+          discardCardIds,
+        },
+        rng,
+      );
+
+      expect(res.ok).toBe(tc.expectedOk);
+      if (!res.ok) {
+        if ('expectedError' in tc && tc.expectedError) {
+          expect(res.error.code).toBe(tc.expectedError);
+        }
+        return;
+      }
+
+      if ('expectedEvent' in tc && tc.expectedEvent) {
+        expect(res.events.some((e) => e.type === tc.expectedEvent)).toBe(true);
+      }
+      if ('expectedActorShield' in tc && tc.expectedActorShield !== undefined) {
+        expect(res.state.players[0]!.hasShield).toBe(tc.expectedActorShield);
+      }
+      if ('expectedTargetSkip' in tc && tc.expectedTargetSkip !== undefined) {
+        expect(res.state.players[1]!.skipNextTurn).toBe(tc.expectedTargetSkip);
+      }
+      if ('expectedTargetShieldAfter' in tc && tc.expectedTargetShieldAfter !== undefined) {
+        expect(res.state.players[1]!.hasShield).toBe(tc.expectedTargetShieldAfter);
+      }
+      if ('expectedActorHandDelta' in tc && tc.expectedActorHandDelta !== undefined) {
+        expect(res.state.players[0]!.hand.length - actorHandBefore).toBe(tc.expectedActorHandDelta);
+      }
+      if ('expectedTargetHandDelta' in tc && tc.expectedTargetHandDelta !== undefined) {
+        expect(res.state.players[1]!.hand.length - targetHandBefore).toBe(
+          tc.expectedTargetHandDelta,
+        );
+      }
+      if ('expectedDiscardDelta' in tc && tc.expectedDiscardDelta !== undefined) {
+        expect(res.state.discardPile.length - discardBefore).toBe(tc.expectedDiscardDelta);
+      }
+      if ('expectedDiscardSizeAfter' in tc && tc.expectedDiscardSizeAfter !== undefined) {
+        expect(res.state.discardPile.length).toBe(tc.expectedDiscardSizeAfter);
+      }
+      if ('expectedDirection' in tc && tc.expectedDirection !== undefined) {
+        expect(res.state.turnDirection).toBe(tc.expectedDirection);
+      }
+      if ('expectedVisionCount' in tc && tc.expectedVisionCount !== undefined) {
+        expect(res.state.visionPeek?.cards.length).toBe(tc.expectedVisionCount);
+      }
     });
   }
 });

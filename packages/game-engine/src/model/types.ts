@@ -42,6 +42,36 @@ export type ActionCardType =
   | 'CAMBIAZO'
   | 'REMEZON';
 
+export const ALL_ACTION_CARD_TYPES: readonly ActionCardType[] = [
+  'DESCARGA',
+  'ATRACO',
+  'INTERCAMBIO',
+  'ESCUDO',
+  'REVERSA',
+  'BOMBA',
+  'VISION',
+  'CAMBIAZO',
+  'REMEZON',
+];
+
+export const SHIELD_BLOCKABLE_ACTIONS: readonly ActionCardType[] = [
+  'DESCARGA',
+  'ATRACO',
+  'INTERCAMBIO',
+  'BOMBA',
+];
+
+export interface ActionCard {
+  readonly id: string;
+  readonly type: ActionCardType;
+}
+
+export interface TurboConfig {
+  readonly initialCards: 9 | 10 | 11 | 12;
+  readonly actionCardsEnabled: boolean;
+  readonly blindStealEnabled: boolean;
+}
+
 export type GamePhase =
   | 'LOBBY'
   | 'REVIEW_PHASE'
@@ -85,6 +115,12 @@ export interface PlayerState {
   readonly totalScore: number;
   readonly roundScores: readonly number[];
   readonly stagingProgress: PlayerStagingProgress;
+  // Estado específico de Modo Turbo (vacío/inactivo en Clásico)
+  readonly actionCards: readonly ActionCard[];
+  readonly hasShield: boolean;
+  readonly skipNextTurn: boolean;
+  readonly blindStealsUsedThisRound: number;
+  readonly lastBlindStealTargetId: string | null;
 }
 
 export interface RoundScoreEntry {
@@ -109,7 +145,15 @@ export interface MatchConfig {
   readonly roundNumbers: readonly number[];
   readonly turnTimeSeconds: number | null;
   readonly jokersPerDeckPair: number;
+  readonly turbo?: TurboConfig;
 }
+
+export interface VisionPeekState {
+  readonly viewerId: string;
+  readonly cards: readonly Card[];
+}
+
+export type DrawSource = 'DECK' | 'DISCARD' | 'BLIND_STEAL';
 
 export interface GameState {
   readonly config: MatchConfig;
@@ -127,8 +171,11 @@ export interface GameState {
   readonly discardPile: readonly Card[];
   readonly tableMelds: readonly TableMeld[];
   readonly lastDrawnCardId: string | null;
-  readonly lastDrawSource: 'DECK' | 'DISCARD' | null;
+  readonly lastDrawSource: DrawSource | null;
+  readonly actionUsedThisTurn: boolean;
+  readonly visionPeek: VisionPeekState | null;
   readonly nextMeldSeq: number;
+  readonly nextActionCardSeq: number;
   readonly roundHistory: readonly RoundSummary[];
   readonly winnerIds: readonly string[];
 }
@@ -138,6 +185,19 @@ export type GameCommand =
   | { readonly type: 'END_REVIEW_PHASE' }
   | { readonly type: 'DRAW_FROM_DECK'; readonly playerId: string }
   | { readonly type: 'DRAW_FROM_DISCARD'; readonly playerId: string }
+  | {
+      readonly type: 'BLIND_STEAL';
+      readonly playerId: string;
+      readonly targetPlayerId: string;
+    }
+  | {
+      readonly type: 'PLAY_ACTION_CARD';
+      readonly playerId: string;
+      readonly actionCardId: string;
+      readonly targetPlayerId?: string;
+      readonly targetCardIndex?: number;
+      readonly discardCardIds?: readonly string[];
+    }
   | {
       readonly type: 'MELD_CONTRACT';
       readonly playerId: string;
@@ -166,9 +226,33 @@ export type DomainEvent =
   | {
       readonly type: 'CARD_DRAWN';
       readonly playerId: string;
-      readonly source: 'DECK' | 'DISCARD';
+      readonly source: DrawSource;
       readonly cardId: string;
     }
+  | {
+      readonly type: 'BLIND_STEAL_EXECUTED';
+      readonly thiefId: string;
+      readonly targetId: string;
+      readonly stolenCardId: string;
+    }
+  | {
+      readonly type: 'ACTION_CARD_GRANTED';
+      readonly playerId: string;
+      readonly actionCard: ActionCard;
+    }
+  | {
+      readonly type: 'ACTION_CARD_PLAYED';
+      readonly playerId: string;
+      readonly actionType: ActionCardType;
+      readonly targetPlayerId?: string;
+    }
+  | {
+      readonly type: 'ACTION_BLOCKED_BY_SHIELD';
+      readonly attackerId: string;
+      readonly defenderId: string;
+      readonly actionType: ActionCardType;
+    }
+  | { readonly type: 'TURN_SKIPPED'; readonly skippedPlayerId: string }
   | { readonly type: 'PLAYER_MELDED'; readonly playerId: string; readonly meldIds: readonly string[] }
   | {
       readonly type: 'CARD_LAID_OFF';
@@ -197,7 +281,15 @@ export type EngineErrorCode =
   | 'INVALID_LAY_OFF'
   | 'DECK_EMPTY'
   | 'DISCARD_EMPTY'
-  | 'INVALID_CONFIG';
+  | 'INVALID_CONFIG'
+  | 'TURBO_FEATURE_DISABLED'
+  | 'BLIND_STEAL_LIMIT_REACHED'
+  | 'BLIND_STEAL_CONSECUTIVE_TARGET'
+  | 'INVALID_TARGET'
+  | 'ACTION_ALREADY_USED_THIS_TURN'
+  | 'ACTION_CARD_NOT_FOUND'
+  | 'SHIELD_ALREADY_ACTIVE'
+  | 'INVALID_ACTION_PARAMS';
 
 export interface EngineError {
   readonly code: EngineErrorCode;
@@ -229,6 +321,10 @@ export interface OpponentPublicView {
   readonly stagingProgress: PlayerStagingProgress;
   readonly isDealer: boolean;
   readonly isActive: boolean;
+  readonly actionCardCount: number;
+  readonly hasShield: boolean;
+  readonly skipNextTurn: boolean;
+  readonly canBeBlindStolen: boolean;
 }
 
 export interface PlayerGameView {
@@ -241,6 +337,12 @@ export interface PlayerGameView {
   readonly myHand: readonly Card[];
   readonly myHandPoints: number;
   readonly myHasMelded: boolean;
+  readonly myActionCards: readonly ActionCard[];
+  readonly myHasShield: boolean;
+  readonly myBlindStealsRemaining: number;
+  readonly myLastBlindStealTargetId: string | null;
+  readonly actionUsedThisTurn: boolean;
+  readonly visionPeekCards: readonly Card[] | null;
   readonly canMeldNow: boolean;
   readonly canLayOffNow: boolean;
   readonly isFirstLap: boolean;
@@ -254,7 +356,7 @@ export interface PlayerGameView {
   readonly discardPrevious: Card | null;
   readonly tableMelds: readonly TableMeld[];
   readonly lastDrawnCardId: string | null;
-  readonly lastDrawSource: 'DECK' | 'DISCARD' | null;
+  readonly lastDrawSource: DrawSource | null;
   readonly players: readonly OpponentPublicView[];
   readonly roundHistory: readonly RoundSummary[];
   readonly winnerIds: readonly string[];

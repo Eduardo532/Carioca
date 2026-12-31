@@ -1,9 +1,13 @@
 import type { GameState, OpponentPublicView, PlayerGameView } from '../model/types.js';
+import {
+  isTurboBlindStealEnabled,
+  MAX_BLIND_STEALS_PER_ROUND,
+} from '../reducer/classicReducer.js';
 import { calculateHandPoints } from '../rules/scoring.js';
 
 /**
  * Proyecta una vista segura para un jugador específico:
- * nunca expone las manos privadas de los rivales ni el orden del mazo.
+ * nunca expone las manos privadas, cartas de acción ni visión de los rivales, ni el orden del mazo.
  */
 export function projectPlayerView(state: GameState, viewerId: string): PlayerGameView {
   const viewer = state.players.find((p) => p.id === viewerId);
@@ -26,6 +30,16 @@ export function projectPlayerView(state: GameState, viewerId: string): PlayerGam
     viewer.meldedOnTurnNumber !== null &&
     state.roundTurnsCompleted > viewer.meldedOnTurnNumber;
 
+  const blindStealsRemaining = Math.max(
+    0,
+    MAX_BLIND_STEALS_PER_ROUND - viewer.blindStealsUsedThisRound,
+  );
+  const viewerCanBlindStealNow =
+    isTurboBlindStealEnabled(state.config) &&
+    state.phase === 'TURN_WAIT_DRAW' &&
+    isMyTurn &&
+    blindStealsRemaining > 0;
+
   const players: OpponentPublicView[] = state.players.map((p, index) => ({
     id: p.id,
     name: p.name,
@@ -38,11 +52,24 @@ export function projectPlayerView(state: GameState, viewerId: string): PlayerGam
     stagingProgress: p.stagingProgress,
     isDealer: index === state.dealerIndex,
     isActive: index === state.activePlayerIndex,
+    actionCardCount: p.actionCards.length,
+    hasShield: p.hasShield,
+    skipNextTurn: p.skipNextTurn,
+    canBeBlindStolen:
+      viewerCanBlindStealNow &&
+      p.id !== viewerId &&
+      p.hand.length > 0 &&
+      viewer.lastBlindStealTargetId !== p.id,
   }));
 
   const discardLen = state.discardPile.length;
   const discardTop = discardLen >= 1 ? state.discardPile[discardLen - 1]! : null;
   const discardPrevious = discardLen >= 2 ? state.discardPile[discardLen - 2]! : null;
+
+  const visionPeekCards =
+    state.visionPeek && state.visionPeek.viewerId === viewerId
+      ? state.visionPeek.cards
+      : null;
 
   return {
     viewerId,
@@ -54,6 +81,12 @@ export function projectPlayerView(state: GameState, viewerId: string): PlayerGam
     myHand: viewer.hand,
     myHandPoints: calculateHandPoints(viewer.hand, state.config.scoringMode),
     myHasMelded: viewer.hasMelded,
+    myActionCards: viewer.actionCards,
+    myHasShield: viewer.hasShield,
+    myBlindStealsRemaining: blindStealsRemaining,
+    myLastBlindStealTargetId: viewer.lastBlindStealTargetId,
+    actionUsedThisTurn: state.actionUsedThisTurn,
+    visionPeekCards,
     canMeldNow,
     canLayOffNow,
     isFirstLap,

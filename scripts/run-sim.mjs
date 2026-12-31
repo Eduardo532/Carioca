@@ -1,21 +1,42 @@
-import { CLASSIC_PRESETS, simulateBatch } from '../packages/game-engine/dist/index.js';
+import {
+  CLASSIC_PRESETS,
+  TURBO_PRESETS,
+  simulateBatch,
+} from '../packages/game-engine/dist/index.js';
 
-const matchCount = Number(process.argv[2] ?? 500);
-const maxStepsPerRound = Number(process.argv[3] ?? 4000);
+const modeArg = (process.argv[2] ?? 'classic').toLowerCase();
+const isTurbo = modeArg === 'turbo';
+const matchCount = Number(isTurbo ? (process.argv[3] ?? 500) : (process.argv[2] && !Number.isNaN(Number(process.argv[2])) ? process.argv[2] : 500));
+const maxStepsPerRound = Number(isTurbo ? (process.argv[4] ?? 4000) : (process.argv[3] ?? 4000));
 
-const config = {
-  mode: 'CLASSIC',
-  scoringMode: 'CLASSIC',
-  roundNumbers: [...CLASSIC_PRESETS.COMPLETA],
-  turnTimeSeconds: 45,
-  jokersPerDeckPair: 4,
-};
+const config = isTurbo
+  ? {
+      mode: 'TURBO',
+      scoringMode: 'TURBO',
+      roundNumbers: [...TURBO_PRESETS.COMPLETA],
+      turnTimeSeconds: 45,
+      jokersPerDeckPair: 4,
+      turbo: {
+        initialCards: 11,
+        actionCardsEnabled: true,
+        blindStealEnabled: true,
+      },
+    }
+  : {
+      mode: 'CLASSIC',
+      scoringMode: 'CLASSIC',
+      roundNumbers: [...CLASSIC_PRESETS.COMPLETA],
+      turnTimeSeconds: 45,
+      jokersPerDeckPair: 4,
+    };
 
 const startMs = Date.now();
 const summary = simulateBatch(matchCount, config, 1, maxStepsPerRound);
 const elapsedMs = Date.now() - startMs;
 
-console.log('=== Simulador Headless Carioca (Modo Clásico · 10 rondas) ===');
+console.log(
+  `=== Simulador Headless Carioca (${isTurbo ? 'Modo Turbo · 9 rondas' : 'Modo Clásico · 10 rondas'}) ===`,
+);
 console.log(`Partidas simuladas:     ${summary.totalMatches}`);
 console.log(`Exitosas:               ${summary.passedMatches}`);
 console.log(`Fallidas:               ${summary.failedMatches}`);

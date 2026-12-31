@@ -237,6 +237,16 @@ class WebAudioManager {
         case 'CHAN_DECLARED':
           this.playSfx('chan');
           break;
+        case 'ACTION_CARD_PLAYED':
+        case 'BLIND_STEAL_EXECUTED':
+          this.playSfx('layOff');
+          break;
+        case 'ACTION_BLOCKED_BY_SHIELD':
+          this.playSfx('meld');
+          break;
+        case 'TURN_SKIPPED':
+          this.playSfx('error');
+          break;
         default:
           break;
       }

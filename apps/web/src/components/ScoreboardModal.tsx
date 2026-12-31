@@ -1,4 +1,8 @@
-import { CLASSIC_CONTRACTS, type PlayerGameView } from '@carioca/game-engine';
+import {
+  CLASSIC_CONTRACTS,
+  TURBO_CONTRACTS,
+  type PlayerGameView,
+} from '@carioca/game-engine';
 import crownSvg from '@assets/ui/crown.svg';
 
 export interface ScoreboardModalProps {
@@ -29,8 +33,9 @@ export function ScoreboardModal({
     : null;
 
   const nextRoundNumber = view.config.roundNumbers[view.currentRoundIndex + 1];
+  const contractList = view.config.mode === 'TURBO' ? TURBO_CONTRACTS : CLASSIC_CONTRACTS;
   const nextContract = nextRoundNumber
-    ? CLASSIC_CONTRACTS.find((c) => c.roundNumber === nextRoundNumber)
+    ? contractList.find((c) => c.roundNumber === nextRoundNumber)
     : null;
 
   const matchWinners = view.players.filter((p) => view.winnerIds.includes(p.id));

@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
-import type { GameCommand, PlayerGameView } from '@carioca/game-engine';
+import { useEffect, useMemo, useState } from 'react';
+import type { ActionCard, GameCommand, PlayerGameView } from '@carioca/game-engine';
 import type { CalloutBanner, CardBackTheme } from '../state/useLocalGameStore.js';
 import type { HandSortMode } from '../utils/cardFormat.js';
+import { TURBO_ACTION_META } from '../utils/turboMeta.js';
 import { CenterTable } from './CenterTable.js';
 import { HandFan } from './HandFan.js';
 import { PlayersStrip } from './PlayersStrip.js';
 import { ScoreboardModal } from './ScoreboardModal.js';
 import { StagingSlots } from './StagingSlots.js';
+import { TurboActionModals } from './TurboActionModals.js';
+import { TurboActionsBar } from './TurboActionsBar.js';
 
 export interface GameTableProps {
   readonly view: PlayerGameView;
@@ -61,6 +64,17 @@ export function GameTable({
 }: GameTableProps) {
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const [pendingActionCard, setPendingActionCard] = useState<ActionCard | null>(null);
+  const [visionDismissed, setVisionDismissed] = useState(false);
+
+  const isTurbo = view.config.mode === 'TURBO';
+
+  // Resetear estado local de Visión cuando llegan nuevas cartas reveladas
+  useEffect(() => {
+    if (view.visionPeekCards) {
+      setVisionDismissed(false);
+    }
+  }, [view.visionPeekCards]);
 
   const selectedCard = useMemo(
     () => view.myHand.find((c) => c.id === selectedCardId) ?? null,
@@ -85,16 +99,18 @@ export function GameTable({
       return `Turno de ${activePlayerName}…`;
     }
     if (view.phase === 'TURN_WAIT_DRAW') {
-      return 'Tu turno · Saca del mazo o del pozo';
+      return isTurbo && view.myBlindStealsRemaining > 0 && (view.config.turbo?.blindStealEnabled ?? true)
+        ? 'Tu turno · Saca del mazo, pozo o usa Robar'
+        : 'Tu turno · Saca del mazo o del pozo';
     }
     if (view.canMeldNow) {
-      return 'Tu turno · Bájate o bota una carta';
+      return 'Tu turno · Bájate, usa acción o bota';
     }
     if (view.canLayOffNow) {
-      return 'Tu turno · Agrega a la mesa o bota una carta';
+      return 'Tu turno · Agrega a la mesa o bota';
     }
     return 'Tu turno · Selecciona y bota una carta';
-  }, [activePlayerName, reviewSecondsLeft, view]);
+  }, [activePlayerName, isTurbo, reviewSecondsLeft, view]);
 
   const timerProgressPct = useMemo(() => {
     if (view.phase === 'REVIEW_PHASE') {
@@ -106,6 +122,19 @@ export function GameTable({
     return null;
   }, [reviewSecondsLeft, turnSecondsLeft, view.config.turnTimeSeconds, view.phase]);
 
+  const handleTriggerActionCard = (card: ActionCard) => {
+    const meta = TURBO_ACTION_META[card.type];
+    if (meta.needsTarget || meta.needsDiscard3) {
+      setPendingActionCard(card);
+      return;
+    }
+    onDispatch({
+      type: 'PLAY_ACTION_CARD',
+      playerId: view.viewerId,
+      actionCardId: card.id,
+    });
+  };
+
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col overflow-x-hidden lg:max-w-[720px]">
       {/* Cabecera compacta de 2 filas (mobile-first) */}
@@ -116,6 +145,11 @@ export function GameTable({
               <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F5B82E]">
                 R{view.currentRoundIndex + 1}/{view.totalRounds}
               </span>
+              {isTurbo && (
+                <span className="shrink-0 rounded-md bg-[#F97316] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white">
+                  Turbo ⚡
+                </span>
+              )}
               <h1 className="font-display truncate text-sm font-black text-[#F7F4EC]">
                 {view.contract.label}
               </h1>
@@ -194,12 +228,20 @@ export function GameTable({
         )}
       </header>
 
-      {/* Tira horizontal de jugadores */}
+      {/* Tira horizontal de jugadores (incluye botones de Robo ciego e insignias Turbo) */}
       <PlayersStrip
         players={view.players}
         viewerId={view.viewerId}
         turnDirection={view.turnDirection}
+        isTurbo={isTurbo}
         botBubbles={botBubbles}
+        onBlindSteal={(targetPlayerId) =>
+          onDispatch({
+            type: 'BLIND_STEAL',
+            playerId: view.viewerId,
+            targetPlayerId,
+          })
+        }
       />
 
       {/* Banner fase de revisión inicial (30s) */}
@@ -246,6 +288,9 @@ export function GameTable({
         />
       </div>
 
+      {/* Barra de Cartas de Acción (solo Modo Turbo) */}
+      <TurboActionsBar view={view} onTriggerActionCard={handleTriggerActionCard} />
+
       {/* Abanico de mano del jugador */}
       <HandFan
         view={view}
@@ -277,13 +322,15 @@ export function GameTable({
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-[164px] left-1/2 z-40 max-w-[92vw] -translate-x-1/2 truncate rounded-full border border-white/20 bg-[#081C18]/95 px-4 py-1.5 text-xs font-bold text-[#F7F4EC] shadow-xl"
+          className={`pointer-events-none fixed left-1/2 z-40 max-w-[92vw] -translate-x-1/2 truncate rounded-full border border-white/20 bg-[#081C18]/95 px-4 py-1.5 text-xs font-bold text-[#F7F4EC] shadow-xl ${
+            isTurbo ? 'bottom-[216px]' : 'bottom-[164px]'
+          }`}
         >
           {toast}
         </div>
       )}
 
-      {/* Aviso grande animado (¡A jugar!, ¡Es tu turno!, ¡Te bajaste!, ¡CHAN!) */}
+      {/* Aviso grande animado */}
       {callout && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
           <div
@@ -306,6 +353,35 @@ export function GameTable({
         </div>
       )}
 
+      {/* Modales de Acciones Turbo (Objetivo, Atraco, Cambiazo, Visión) */}
+      <TurboActionModals
+        view={view}
+        cardBack={cardBack}
+        pendingActionCard={pendingActionCard}
+        visionDismissed={visionDismissed}
+        onCancelPending={() => setPendingActionCard(null)}
+        onConfirmTargetAction={(actionCardId, targetPlayerId, targetCardIndex) => {
+          setPendingActionCard(null);
+          onDispatch({
+            type: 'PLAY_ACTION_CARD',
+            playerId: view.viewerId,
+            actionCardId,
+            targetPlayerId,
+            targetCardIndex,
+          });
+        }}
+        onConfirmCambiazo={(actionCardId, discardCardIds) => {
+          setPendingActionCard(null);
+          onDispatch({
+            type: 'PLAY_ACTION_CARD',
+            playerId: view.viewerId,
+            actionCardId,
+            discardCardIds,
+          });
+        }}
+        onDismissVision={() => setVisionDismissed(true)}
+      />
+
       {/* Modal de Puntajes / Fin de ronda / Podio */}
       <ScoreboardModal
         view={view}
@@ -315,7 +391,7 @@ export function GameTable({
         onExitToLobby={onExitToLobby}
       />
 
-      {/* Confirmación de salida (recuerda que la partida queda guardada) */}
+      {/* Confirmación de salida */}
       {confirmExitOpen && (
         <div
           role="dialog"

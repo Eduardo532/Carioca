@@ -1,19 +1,25 @@
 import type { OpponentPublicView } from '@carioca/game-engine';
 import crownSvg from '@assets/ui/crown.svg';
 import dealerSvg from '@assets/ui/dealer.svg';
+import skipSvg from '@assets/ui/skip.svg';
+import escudoSvg from '@assets/turbo/escudo.svg';
 
 export interface PlayersStripProps {
   readonly players: readonly OpponentPublicView[];
   readonly viewerId: string;
   readonly turnDirection: 1 | -1;
+  readonly isTurbo: boolean;
   readonly botBubbles: Readonly<Record<string, string>>;
+  readonly onBlindSteal?: (targetPlayerId: string) => void;
 }
 
 export function PlayersStrip({
   players,
   viewerId,
   turnDirection,
+  isTurbo,
   botBubbles,
+  onBlindSteal,
 }: PlayersStripProps) {
   const minScore = Math.min(...players.map((p) => p.totalScore));
   const hasAnyScore = players.some((p) => p.totalScore > 0);
@@ -63,14 +69,14 @@ export function PlayersStrip({
                 <img
                   src={crownSvg}
                   alt="Líder"
-                  className="absolute -top-2.5 -right-1 h-4 w-4"
+                  className="absolute -right-1 -top-2.5 h-4 w-4"
                 />
               )}
             </div>
 
             <div className="flex flex-col leading-tight">
               <div className="flex items-center gap-1">
-                <span className="max-w-[74px] truncate text-xs font-bold text-[#F7F4EC]">
+                <span className="max-w-[70px] truncate text-xs font-bold text-[#F7F4EC]">
                   {isMe ? 'Tú' : player.name}
                 </span>
                 {player.isDealer && (
@@ -81,15 +87,34 @@ export function PlayersStrip({
                     className="h-3.5 w-3.5"
                   />
                 )}
+                {player.hasShield && (
+                  <img
+                    src={escudoSvg}
+                    alt="Escudo"
+                    title="Escudo activo"
+                    className="h-3.5 w-3.5"
+                  />
+                )}
+                {player.skipNextTurn && (
+                  <img
+                    src={skipSvg}
+                    alt="Pierde turno"
+                    title="Pierde su próximo turno (Descarga)"
+                    className="h-3.5 w-3.5"
+                  />
+                )}
               </div>
 
               <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[#B8CDC7]">
                 <span className="font-semibold text-white">{player.cardCount}🂠</span>
+                {isTurbo && player.actionCardCount > 0 && (
+                  <span className="font-bold text-[#F97316]">⚡{player.actionCardCount}</span>
+                )}
                 <span>·</span>
-                <span>{player.totalScore} pts</span>
+                <span>{player.totalScore}p</span>
 
                 {player.hasMelded ? (
-                  <span className="rounded-full bg-[#22C55E]/20 px-1.5 py-0.2 font-bold text-[#4ADE80]">
+                  <span className="rounded-full bg-[#22C55E]/20 px-1.5 font-bold text-[#4ADE80]">
                     bajado
                   </span>
                 ) : player.stagingProgress.total > 0 && player.stagingProgress.filled > 0 ? (
@@ -105,6 +130,18 @@ export function PlayersStrip({
                 ) : null}
               </div>
             </div>
+
+            {/* Botón compacto de Robo ciego (Turbo) */}
+            {player.canBeBlindStolen && onBlindSteal && (
+              <button
+                type="button"
+                data-blind-steal-target={player.id}
+                onClick={() => onBlindSteal(player.id)}
+                className="ml-0.5 rounded-full bg-[#F5B82E] px-2 py-0.5 text-[10px] font-black text-[#1A1204] shadow transition hover:bg-[#FFCA4B] active:scale-95"
+              >
+                Robar
+              </button>
+            )}
 
             {/* Globo contextual de diálogo del bot */}
             {bubble && (

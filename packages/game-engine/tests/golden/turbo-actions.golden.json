@@ -1,0 +1,170 @@
+{
+  "suite": "turbo-actions",
+  "version": 1,
+  "cases": [
+    {
+      "name": "escudo_activates_shield_on_actor",
+      "actionType": "ESCUDO",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": false,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedActorShield": true
+    },
+    {
+      "name": "escudo_rejects_when_already_active",
+      "actionType": "ESCUDO",
+      "phase": "TURN_PLAYING",
+      "actorHasShield": true,
+      "expectedOk": false,
+      "expectedError": "SHIELD_ALREADY_ACTIVE"
+    },
+    {
+      "name": "escudo_rejects_before_drawing",
+      "actionType": "ESCUDO",
+      "phase": "TURN_WAIT_DRAW",
+      "expectedOk": false,
+      "expectedError": "INVALID_PHASE"
+    },
+    {
+      "name": "descarga_skips_next_player_when_unshielded",
+      "actionType": "DESCARGA",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": false,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedTargetSkip": true
+    },
+    {
+      "name": "descarga_blocked_by_escudo",
+      "actionType": "DESCARGA",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": true,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_BLOCKED_BY_SHIELD",
+      "expectedTargetSkip": false,
+      "expectedTargetShieldAfter": false
+    },
+    {
+      "name": "atraco_steals_selected_index_and_replaces_target_card",
+      "actionType": "ATRACO",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": false,
+      "targetCardIndex": 0,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedActorHandDelta": 1,
+      "expectedTargetHandDelta": 0
+    },
+    {
+      "name": "atraco_blocked_by_escudo",
+      "actionType": "ATRACO",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": true,
+      "targetCardIndex": 0,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_BLOCKED_BY_SHIELD",
+      "expectedActorHandDelta": 0,
+      "expectedTargetShieldAfter": false
+    },
+    {
+      "name": "intercambio_swaps_cards_preserving_hand_sizes",
+      "actionType": "INTERCAMBIO",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": false,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedActorHandDelta": 0,
+      "expectedTargetHandDelta": 0
+    },
+    {
+      "name": "intercambio_blocked_by_escudo",
+      "actionType": "INTERCAMBIO",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": true,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_BLOCKED_BY_SHIELD",
+      "expectedTargetShieldAfter": false
+    },
+    {
+      "name": "bomba_replaces_3_cards_on_target_and_grows_discard",
+      "actionType": "BOMBA",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": false,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedTargetHandDelta": 0,
+      "expectedDiscardDelta": 3
+    },
+    {
+      "name": "bomba_blocked_by_escudo",
+      "actionType": "BOMBA",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": true,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_BLOCKED_BY_SHIELD",
+      "expectedTargetShieldAfter": false,
+      "expectedDiscardDelta": 0
+    },
+    {
+      "name": "reversa_flips_turn_direction_ignoring_shields",
+      "actionType": "REVERSA",
+      "phase": "TURN_PLAYING",
+      "targetHasShield": true,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedDirection": -1,
+      "expectedTargetShieldAfter": true
+    },
+    {
+      "name": "vision_allowed_before_drawing_reveals_3_cards",
+      "actionType": "VISION",
+      "phase": "TURN_WAIT_DRAW",
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedVisionCount": 3
+    },
+    {
+      "name": "vision_allowed_after_drawing_reveals_3_cards",
+      "actionType": "VISION",
+      "phase": "TURN_PLAYING",
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedVisionCount": 3
+    },
+    {
+      "name": "cambiazo_swaps_3_chosen_hand_cards_preserving_hand_size",
+      "actionType": "CAMBIAZO",
+      "phase": "TURN_PLAYING",
+      "discardCount": 3,
+      "expectedOk": true,
+      "expectedEvent": "ACTION_CARD_PLAYED",
+      "expectedActorHandDelta": 0,
+      "expectedDiscardDelta": 3
+    },
+    {
+      "name": "cambiazo_rejects_wrong_card_count",
+      "actionType": "CAMBIAZO",
+      "phase": "TURN_PLAYING",
+      "discardCount": 2,
+      "expectedOk": false,
+      "expectedError": "INVALID_ACTION_PARAMS"
+    },
+    {
+      "name": "remezon_shuffles_entire_discard_pile_into_deck",
+      "actionType": "REMEZON",
+      "phase": "TURN_PLAYING",
+      "expectedOk": true,
+      "expectedEvent": "DECK_RESHUFFLED",
+      "expectedDiscardSizeAfter": 0
+    },
+    {
+      "name": "reject_second_action_card_in_same_turn",
+      "actionType": "REVERSA",
+      "phase": "TURN_PLAYING",
+      "actionUsedThisTurn": true,
+      "expectedOk": false,
+      "expectedError": "ACTION_ALREADY_USED_THIS_TURN"
+    }
+  ]
+}
